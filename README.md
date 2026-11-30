@@ -1,14 +1,16 @@
 # NaNBuster
 
-NaNBuster is a standalone Fallout 4 F4SE plugin that prevents two independent sources of NaN pixels, an anisotropic-specular range failure that can produce white-square bloom artifacts, and valid-normal isotropic specular aliasing that can produce needle-like glossy-edge highlights. It substitutes corrected shader bytecode only for exact original size/hash matches and leaves all other shaders unchanged.
+NaNBuster is a standalone Fallout 4 F4SE plugin that prevents three independent sources of NaN pixels, an anisotropic-specular range failure that can produce white-square bloom artifacts, and valid-normal isotropic specular aliasing that can produce needle-like glossy-edge highlights. It substitutes corrected shader bytecode only for exact original size/hash matches and leaves all other shaders unchanged.
 
-**Current prerelease:** [v0.3.0](https://github.com/DGerry83/FO4_NaNBuster/releases/tag/v0.3.0), supporting Fallout 4 OG 1.10.163 and AE 1.11.240. All four scoped fixes have independent, default-on INI toggles.
+**Current prerelease:** [v0.4.0](https://github.com/DGerry83/FO4_NaNBuster/releases/tag/v0.4.0), supporting Fallout 4 OG 1.10.163 and AE 1.11.240. All five scoped fixes have independent, default-on INI toggles.
+
+**New in 0.4.0:** `ReflectedLightLogClamp` covers exact OG/AE 5641, 5764, and 5836. Both 5641 power sequences and the 5764/5836 direct-light sequences pass deterministic generation, D3D11 creation, all four OG/dual build configurations with 30/30 tests each, and exact capture replay with valid-channel preservation and finite downstream output. The registry has 71 entries covering all Lambert/anisotropic/reflected combinations. OG and Nvidia AE runtime checks confirm expected substitution and toggle behavior, ordinary rendering, and save/load; the user reports the investigated fog NaN artifacts are gone. Earlier failed candidates remain excluded. AMD AE user confirmation remains pending.
 
 **Verification:** AE loading, both hooks, all 13 shader substitutions, independent toggles, ordinary rendering, and save/load are verified on Nvidia. AMD AE user confirmation remains pending, so this dual release remains prerelease until that evidence exists and removal of prerelease status is explicitly approved.
 
 ## Requirements
 
-- Windows x64 and Steam Fallout 4 **OG 1.10.163** or **AE 1.11.240**, supported by the v0.3.0 dual prerelease.
+- Windows x64 and Steam Fallout 4 **OG 1.10.163** or **AE 1.11.240**, supported by the v0.4.0 dual prerelease.
 - [Fallout 4 Script Extender (F4SE)](https://f4se.silverlock.org/) matching the game.
 - [Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327), installed separately. NaNBuster does not package its bin files.
 
@@ -38,7 +40,20 @@ All four interpolated COLOR0 channels are clamped before the existing logarithm/
 
 Twelve shaders—ten pixel shaders and two compute shaders—decode normals with `e = sample * 4 - 2`, followed by `f = dot(e,e)` and `sqrt(1 - f/4)`. Values outside the valid disc can otherwise produce NaN. The guard selects `1.999 * rsqrt(f)` only when `f > 4`, scales `e.xy`, and recomputes `f` before the original decode. Valid inputs are unchanged; invalid inputs produce a unit normal within floating-point rounding.
 
-The plugin embeds all corrected DXBC payloads in the DLL. No runtime HLSL compilation or binary rewriting occurs. Malformed data, unexpected versions, and third-party replacement shaders pass through unchanged. Additional sibling shaders and fog-specific patches are not included.
+The plugin embeds all corrected DXBC payloads in the DLL. No runtime HLSL compilation or binary rewriting occurs. Malformed data, unexpected versions, unregistered sibling shaders, and third-party replacement shaders pass through unchanged.
+
+### Reflected-light logarithm clamp
+
+- OG pixel shader resource: `5641`, original hash `def41f6e-9dbcf63b-4c43cf22-4eea0bb4`, 2512 bytes
+- AE original hash: `8fae50bb-c275fe55-a0b651bd-6b0232cc-00020000`, 2500 bytes
+- OG 5764 original hash: `d75dfae6-af7b9aa5-1a0374d8-3d186619`, 2252 bytes
+- AE 5764 original hash: `9a38981c-14b2c2d0-83512c06-872c2a92-0c400282`, 2240 bytes
+- OG 5836 original hash: `262c37a4-f4966781-271cf8ba-64c06ec1`, 26304 bytes
+- AE 5836 original hash: `190e840a-34210f13-e95f808f-6f3f155a-09220202`, 26292 bytes
+
+The second reflected-light exponent-2.2 sequence clamps all three dot-product channels to zero or above before their logarithms. This prevents a slightly negative finite channel from becoming NaN and propagating through specular lighting, deferred composition, and tonemapping. Nonnegative inputs are unchanged. Static clamp-only and combined payloads preserve independent behavior with the Lambert decoder guard.
+
+The correction was isolated in frame 276702 at `(2259,678)`: EID 56083 evaluated `log(-0.01845487952232361)`, then EIDs 59411 and 72576 propagated the NaN into RT 107 and RT 103. The same key now covers both 5641 power sequences. Exact 5764 uses the canonical `r0.yyzw` vector clamp before its direct-light LOG triplet, preserving positive channels; frame 264289 replay makes negative red zero while leaving positive green/blue and four comparisons unchanged. Exact 5836 clamps three direct-light scalar inputs before exponent 2.2. Frame 270063 replay changes the confirmed NaN red channel to zero while preserving green/blue/alpha, anisotropic `o1`, and four finite comparison fragments byte-for-byte.
 
 ### Anisotropic specular clamp
 
@@ -67,9 +82,10 @@ Color0LogClamp=true
 LambertDecodeGuard=true
 AnisotropicSpecularClamp=true
 IsotropicSpecularAA=true
+ReflectedLightLogClamp=true
 ```
 
-Each fix defaults to enabled. Set only the problematic fix to `false` to disable it while leaving the other fixes active. `LambertDecodeGuard` controls all twelve Lambert shaders as one fix; `AnisotropicSpecularClamp` controls the seven exact anisotropic originals: 5612, 5620, 5617, 5650, 5832, 5836, and 6108. `IsotropicSpecularAA` controls the exact `f4b2da50...` isotropic anti-aliasing payload independently. Missing settings and invalid values default to enabled; invalid values also produce a startup warning in the NaNBuster log. Changes require restarting Fallout 4. Substitution logs report the actual shader identity.
+Each fix defaults to enabled. Set only the problematic fix to `false` to disable it while leaving the other fixes active. `LambertDecodeGuard` controls all twelve Lambert shaders as one fix; `AnisotropicSpecularClamp` controls the seven exact anisotropic originals: 5612, 5620, 5617, 5650, 5832, 5836, and 6108. `IsotropicSpecularAA` controls the exact `f4b2da50...` isotropic anti-aliasing payload independently. `ReflectedLightLogClamp` controls the exact OG/AE 5641 reflected-light and 5764/5836 direct-light clamps independently of the Lambert and anisotropic fixes. Missing settings and invalid values default to enabled; invalid values also produce a startup warning in the NaNBuster log. Changes require restarting Fallout 4. Substitution logs report the actual shader identity.
 
 ## Community Shaders interoperability
 

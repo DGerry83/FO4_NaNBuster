@@ -14,6 +14,7 @@ namespace NaNBuster
 		bool LambertDecodeGuardInvalid = false;
 		bool AnisotropicSpecularClampInvalid = false;
 		bool IsotropicSpecularAAInvalid = false;
+		bool ReflectedLightLogClampInvalid = false;
 	};
 
 	class IniConfigLoader final

@@ -13,6 +13,10 @@ namespace NaNBuster
 		AnisotropicSpecularClamp,
 		LambertDecodeGuardWithAnisotropicSpecularClamp,
 		IsotropicSpecularAA,
+		ReflectedLightLogClamp,
+		LambertDecodeGuardWithReflectedLightLogClamp,
+		LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp,
+		AnisotropicSpecularClampWithReflectedLightLogClamp,
 	};
 
 	struct FixPolicy
@@ -21,6 +25,7 @@ namespace NaNBuster
 		bool LambertDecodeGuardEnabled = true;
 		bool AnisotropicSpecularClampEnabled = true;
 		bool IsotropicSpecularAAEnabled = true;
+		bool ReflectedLightLogClampEnabled = true;
 
 		[[nodiscard]] static constexpr auto AllEnabled() noexcept -> FixPolicy
 		{
@@ -40,6 +45,14 @@ namespace NaNBuster
 				return LambertDecodeGuardEnabled && AnisotropicSpecularClampEnabled;
 			case FixId::IsotropicSpecularAA:
 				return IsotropicSpecularAAEnabled;
+			case FixId::ReflectedLightLogClamp:
+				return ReflectedLightLogClampEnabled;
+			case FixId::LambertDecodeGuardWithReflectedLightLogClamp:
+				return LambertDecodeGuardEnabled && ReflectedLightLogClampEnabled;
+			case FixId::LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp:
+				return LambertDecodeGuardEnabled && AnisotropicSpecularClampEnabled && ReflectedLightLogClampEnabled;
+			case FixId::AnisotropicSpecularClampWithReflectedLightLogClamp:
+				return AnisotropicSpecularClampEnabled && ReflectedLightLogClampEnabled;
 			}
 			return false;
 		}

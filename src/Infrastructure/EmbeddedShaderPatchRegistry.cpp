@@ -11,6 +11,10 @@
 
 #include "262c37a4-f4966781-271cf8ba-64c06ec1/anisotropic-clamped.inc"
 #include "262c37a4-f4966781-271cf8ba-64c06ec1/combined.inc"
+#include "262c37a4-f4966781-271cf8ba-64c06ec1/direct-light-anisotropic.inc"
+#include "262c37a4-f4966781-271cf8ba-64c06ec1/direct-light-clamped.inc"
+#include "262c37a4-f4966781-271cf8ba-64c06ec1/direct-light-combined.inc"
+#include "262c37a4-f4966781-271cf8ba-64c06ec1/direct-light-lambert.inc"
 #include "262c37a4-f4966781-271cf8ba-64c06ec1/patched.inc"
 #include "325742ce-45bf17d0-f4879324-3637b6aa/anisotropic-clamped.inc"
 #include "325742ce-45bf17d0-f4879324-3637b6aa/combined.inc"
@@ -30,6 +34,10 @@
 #include "8904fc0f-cb497158-117bc46d-4e1cf466/patched.inc"
 #include "AEShaderVariants/262c37a4-f4966781-271cf8ba-64c06ec1/anisotropic-clamped.inc"
 #include "AEShaderVariants/262c37a4-f4966781-271cf8ba-64c06ec1/combined.inc"
+#include "AEShaderVariants/262c37a4-f4966781-271cf8ba-64c06ec1/direct-light-anisotropic.inc"
+#include "AEShaderVariants/262c37a4-f4966781-271cf8ba-64c06ec1/direct-light-clamped.inc"
+#include "AEShaderVariants/262c37a4-f4966781-271cf8ba-64c06ec1/direct-light-combined.inc"
+#include "AEShaderVariants/262c37a4-f4966781-271cf8ba-64c06ec1/direct-light-lambert.inc"
 #include "AEShaderVariants/262c37a4-f4966781-271cf8ba-64c06ec1/patched.inc"
 #include "AEShaderVariants/325742ce-45bf17d0-f4879324-3637b6aa/anisotropic-clamped.inc"
 #include "AEShaderVariants/325742ce-45bf17d0-f4879324-3637b6aa/combined.inc"
@@ -51,8 +59,12 @@
 #include "AEShaderVariants/be21279d-733505d8-43f98a86-09502d65/anisotropic-clamped.inc"
 #include "AEShaderVariants/be21279d-733505d8-43f98a86-09502d65/combined.inc"
 #include "AEShaderVariants/be21279d-733505d8-43f98a86-09502d65/patched.inc"
+#include "AEShaderVariants/d75dfae6-af7b9aa5-1a0374d8-3d186619/combined-reflected-light.inc"
 #include "AEShaderVariants/d75dfae6-af7b9aa5-1a0374d8-3d186619/patched.inc"
+#include "AEShaderVariants/d75dfae6-af7b9aa5-1a0374d8-3d186619/reflected-light-clamped.inc"
+#include "AEShaderVariants/def41f6e-9dbcf63b-4c43cf22-4eea0bb4/combined-reflected-light.inc"
 #include "AEShaderVariants/def41f6e-9dbcf63b-4c43cf22-4eea0bb4/patched.inc"
+#include "AEShaderVariants/def41f6e-9dbcf63b-4c43cf22-4eea0bb4/reflected-light-clamped.inc"
 #include "AEShaderVariants/e73d9a26-0c9afe98-f628f975-0e5f8aef/patched.inc"
 #include "AEShaderVariants/f4b2da50-c279fcd9-bd60ba4f-6a804632/patched.inc"
 #include "IsotropicSpecularAA/f4b2da50-c279fcd9-bd60ba4f-6a804632/patched.inc"
@@ -60,8 +72,12 @@
 #include "be21279d-733505d8-43f98a86-09502d65/anisotropic-clamped.inc"
 #include "be21279d-733505d8-43f98a86-09502d65/combined.inc"
 #include "be21279d-733505d8-43f98a86-09502d65/patched.inc"
+#include "d75dfae6-af7b9aa5-1a0374d8-3d186619/combined-reflected-light.inc"
 #include "d75dfae6-af7b9aa5-1a0374d8-3d186619/patched.inc"
+#include "d75dfae6-af7b9aa5-1a0374d8-3d186619/reflected-light-clamped.inc"
+#include "def41f6e-9dbcf63b-4c43cf22-4eea0bb4/combined-reflected-light.inc"
 #include "def41f6e-9dbcf63b-4c43cf22-4eea0bb4/patched.inc"
+#include "def41f6e-9dbcf63b-4c43cf22-4eea0bb4/reflected-light-clamped.inc"
 #include "e73d9a26-0c9afe98-f628f975-0e5f8aef/patched.inc"
 #include "patched.inc"
 
@@ -100,10 +116,26 @@ const std::array kEntries{
 					 AsByteView(Generated::Combined_6b7aa1fd)},
 	ShaderPatchEntry{FixId::AnisotropicSpecularClamp, &LambertShaderIdentities[7].Identity,
 					 AsByteView(Generated::Anisotropic_6b7aa1fd)},
+	ShaderPatchEntry{FixId::LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp,
+					 &LambertShaderIdentities[9].Identity, AsByteView(Generated::DirectLightCombined_262c37a4)},
+	ShaderPatchEntry{FixId::AnisotropicSpecularClampWithReflectedLightLogClamp, &LambertShaderIdentities[9].Identity,
+					 AsByteView(Generated::DirectLightAnisotropic_262c37a4)},
+	ShaderPatchEntry{FixId::LambertDecodeGuardWithReflectedLightLogClamp, &LambertShaderIdentities[9].Identity,
+					 AsByteView(Generated::DirectLightLambert_262c37a4)},
+	ShaderPatchEntry{FixId::ReflectedLightLogClamp, &LambertShaderIdentities[9].Identity,
+					 AsByteView(Generated::DirectLight_262c37a4)},
 	ShaderPatchEntry{FixId::LambertDecodeGuardWithAnisotropicSpecularClamp, &LambertShaderIdentities[9].Identity,
 					 AsByteView(Generated::Combined_262c37a4)},
 	ShaderPatchEntry{FixId::AnisotropicSpecularClamp, &LambertShaderIdentities[9].Identity,
 					 AsByteView(Generated::Anisotropic_262c37a4)},
+	ShaderPatchEntry{FixId::LambertDecodeGuardWithReflectedLightLogClamp, &LambertShaderIdentities[4].Identity,
+					 AsByteView(Generated::CombinedReflectedLight_def41f6e)},
+	ShaderPatchEntry{FixId::ReflectedLightLogClamp, &LambertShaderIdentities[4].Identity,
+					 AsByteView(Generated::ReflectedLight_def41f6e)},
+	ShaderPatchEntry{FixId::LambertDecodeGuardWithReflectedLightLogClamp, &LambertShaderIdentities[6].Identity,
+					 AsByteView(Generated::CombinedReflectedLight_d75dfae6)},
+	ShaderPatchEntry{FixId::ReflectedLightLogClamp, &LambertShaderIdentities[6].Identity,
+					 AsByteView(Generated::ReflectedLight_d75dfae6)},
 	ShaderPatchEntry{FixId::LambertDecodeGuard, &LambertShaderIdentities[0].Identity,
 					 AsByteView(Generated::Lambert_bcc0320d)},
 	ShaderPatchEntry{FixId::LambertDecodeGuard, &LambertShaderIdentities[1].Identity,
@@ -154,10 +186,26 @@ const std::array kEntries{
 					 AsByteView(Generated::AE_Combined_6b7aa1fd)},
 	ShaderPatchEntry{FixId::AnisotropicSpecularClamp, &AELambertShaderIdentities[7].Identity,
 					 AsByteView(Generated::AE_Anisotropic_6b7aa1fd)},
+	ShaderPatchEntry{FixId::LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp,
+					 &AELambertShaderIdentities[9].Identity, AsByteView(Generated::AE_DirectLightCombined_262c37a4)},
+	ShaderPatchEntry{FixId::AnisotropicSpecularClampWithReflectedLightLogClamp, &AELambertShaderIdentities[9].Identity,
+					 AsByteView(Generated::AE_DirectLightAnisotropic_262c37a4)},
+	ShaderPatchEntry{FixId::LambertDecodeGuardWithReflectedLightLogClamp, &AELambertShaderIdentities[9].Identity,
+					 AsByteView(Generated::AE_DirectLightLambert_262c37a4)},
+	ShaderPatchEntry{FixId::ReflectedLightLogClamp, &AELambertShaderIdentities[9].Identity,
+					 AsByteView(Generated::AE_DirectLight_262c37a4)},
 	ShaderPatchEntry{FixId::LambertDecodeGuardWithAnisotropicSpecularClamp, &AELambertShaderIdentities[9].Identity,
 					 AsByteView(Generated::AE_Combined_262c37a4)},
 	ShaderPatchEntry{FixId::AnisotropicSpecularClamp, &AELambertShaderIdentities[9].Identity,
 					 AsByteView(Generated::AE_Anisotropic_262c37a4)},
+	ShaderPatchEntry{FixId::LambertDecodeGuardWithReflectedLightLogClamp, &AELambertShaderIdentities[4].Identity,
+					 AsByteView(Generated::AE_CombinedReflectedLight_def41f6e)},
+	ShaderPatchEntry{FixId::ReflectedLightLogClamp, &AELambertShaderIdentities[4].Identity,
+					 AsByteView(Generated::AE_ReflectedLight_def41f6e)},
+	ShaderPatchEntry{FixId::LambertDecodeGuardWithReflectedLightLogClamp, &AELambertShaderIdentities[6].Identity,
+					 AsByteView(Generated::AE_CombinedReflectedLight_d75dfae6)},
+	ShaderPatchEntry{FixId::ReflectedLightLogClamp, &AELambertShaderIdentities[6].Identity,
+					 AsByteView(Generated::AE_ReflectedLight_d75dfae6)},
 	ShaderPatchEntry{FixId::LambertDecodeGuard, &AELambertShaderIdentities[0].Identity,
 					 AsByteView(Generated::AE_Lambert_bcc0320d)},
 	ShaderPatchEntry{FixId::LambertDecodeGuard, &AELambertShaderIdentities[1].Identity,

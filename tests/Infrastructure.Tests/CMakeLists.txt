@@ -136,6 +136,62 @@ add_dependencies(Infrastructure.AnisotropicSpecularClampValidation.Tests NaNBust
 add_test(NAME Infrastructure.AnisotropicSpecularClampValidation COMMAND Infrastructure.AnisotropicSpecularClampValidation.Tests)
 
 
+add_executable(Infrastructure.ReflectedLightLogClampValidation.Tests ReflectedLightLogClampValidationTests.cpp)
+
+target_link_libraries(Infrastructure.ReflectedLightLogClampValidation.Tests PRIVATE NaNBuster.Core d3d11)
+
+target_include_directories(
+	Infrastructure.ReflectedLightLogClampValidation.Tests
+	PRIVATE
+		"${CMAKE_SOURCE_DIR}/src"
+		"${CMAKE_SOURCE_DIR}/tests"
+		"${NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT}"
+		"${CMAKE_SOURCE_DIR}/build/shaders"
+)
+
+target_compile_definitions(
+	Infrastructure.ReflectedLightLogClampValidation.Tests
+	PRIVATE
+		NANBUSTER_ORIGINAL_SHADER_PATH="${CMAKE_SOURCE_DIR}/references/shaders/PS49B6A21CI0O1/original.dxbc"
+		NANBUSTER_LAMBERT_REFERENCE_ROOT="${CMAKE_SOURCE_DIR}/references/shaders/LambertDecode"
+		NANBUSTER_AE_REFERENCE_ROOT="${NANBUSTER_AE_REFERENCE_ROOT}"
+		NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT="${NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT}"
+		NANBUSTER_AE_SHADER_OUTPUT_ROOT="${NANBUSTER_AE_SHADER_OUTPUT_ROOT}"
+)
+
+add_dependencies(Infrastructure.ReflectedLightLogClampValidation.Tests NaNBuster.GeneratedShader)
+
+add_test(NAME Infrastructure.ReflectedLightLogClampValidation COMMAND Infrastructure.ReflectedLightLogClampValidation.Tests)
+
+
+add_executable(Infrastructure.DirectLightLogClampValidation.Tests DirectLightLogClampValidationTests.cpp)
+
+target_link_libraries(Infrastructure.DirectLightLogClampValidation.Tests PRIVATE NaNBuster.Core d3d11)
+
+target_include_directories(
+	Infrastructure.DirectLightLogClampValidation.Tests
+	PRIVATE
+		"${CMAKE_SOURCE_DIR}/src"
+		"${CMAKE_SOURCE_DIR}/tests"
+		"${NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT}"
+		"${CMAKE_SOURCE_DIR}/build/shaders"
+)
+
+target_compile_definitions(
+	Infrastructure.DirectLightLogClampValidation.Tests
+	PRIVATE
+		NANBUSTER_ORIGINAL_SHADER_PATH="${CMAKE_SOURCE_DIR}/references/shaders/PS49B6A21CI0O1/original.dxbc"
+		NANBUSTER_LAMBERT_REFERENCE_ROOT="${CMAKE_SOURCE_DIR}/references/shaders/LambertDecode"
+		NANBUSTER_AE_REFERENCE_ROOT="${NANBUSTER_AE_REFERENCE_ROOT}"
+		NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT="${NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT}"
+		NANBUSTER_AE_SHADER_OUTPUT_ROOT="${NANBUSTER_AE_SHADER_OUTPUT_ROOT}"
+)
+
+add_dependencies(Infrastructure.DirectLightLogClampValidation.Tests NaNBuster.GeneratedShader)
+
+add_test(NAME Infrastructure.DirectLightLogClampValidation COMMAND Infrastructure.DirectLightLogClampValidation.Tests)
+
+
 add_executable(Infrastructure.IsotropicSpecularAAValidation.Tests IsotropicSpecularAAValidationTests.cpp)
 
 target_link_libraries(Infrastructure.IsotropicSpecularAAValidation.Tests PRIVATE NaNBuster.Core d3d11)

@@ -26,12 +26,17 @@ namespace NaNBuster
 		if (config.IsotropicSpecularAAInvalid) {
 			REX::LogInformation("NaNBuster: invalid IsotropicSpecularAA value; using enabled default.");
 		}
+		if (config.ReflectedLightLogClampInvalid) {
+			REX::LogInformation("NaNBuster: invalid ReflectedLightLogClamp value; using enabled default.");
+		}
 		REX::LogInformation(
-			"NaNBuster: Color0LogClamp={}; LambertDecodeGuard={}; AnisotropicSpecularClamp={}; IsotropicSpecularAA={}."sv,
+			"NaNBuster: Color0LogClamp={}; LambertDecodeGuard={}; AnisotropicSpecularClamp={}; IsotropicSpecularAA={}; "
+			"ReflectedLightLogClamp={}."sv,
 			config.Policy.Color0LogClampEnabled ? "enabled" : "disabled",
 			config.Policy.LambertDecodeGuardEnabled ? "enabled" : "disabled",
 			config.Policy.AnisotropicSpecularClampEnabled ? "enabled" : "disabled",
-			config.Policy.IsotropicSpecularAAEnabled ? "enabled" : "disabled");
+			config.Policy.IsotropicSpecularAAEnabled ? "enabled" : "disabled",
+			config.Policy.ReflectedLightLogClampEnabled ? "enabled" : "disabled");
 	}
 
 	void PluginLogger::LogPatchInstalled() noexcept

@@ -12,16 +12,16 @@
 #include <vector>
 
 #ifndef NANBUSTER_CORRECTED_SHADER_PATH
-#error "NANBUSTER_CORRECTED_SHADER_PATH is required."
+#	error "NANBUSTER_CORRECTED_SHADER_PATH is required."
 #endif
 #ifndef NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT
-#error "NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT is required."
+#	error "NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT is required."
 #endif
 #ifndef NANBUSTER_ISOTROPIC_SHADER_OUTPUT_DIR
-#error "NANBUSTER_ISOTROPIC_SHADER_OUTPUT_DIR is required."
+#	error "NANBUSTER_ISOTROPIC_SHADER_OUTPUT_DIR is required."
 #endif
 #ifndef NANBUSTER_AE_SHADER_OUTPUT_ROOT
-#error "NANBUSTER_AE_SHADER_OUTPUT_ROOT is required."
+#	error "NANBUSTER_AE_SHADER_OUTPUT_ROOT is required."
 #endif
 
 namespace
@@ -41,53 +41,77 @@ void Check(bool condition, const char *expression, const char *file, int line)
 
 auto ExpectedBytes(std::size_t index, const std::filesystem::path &outputRoot) -> std::vector<std::byte>
 {
-	if (index == 54)
-	{
-		return NaNBuster::TestFixtures::LoadBinaryFile((std::filesystem::path(NANBUSTER_AE_SHADER_OUTPUT_ROOT) /
-														NaNBuster::AEIsotropicSpecularReferenceStem / "patched.dxbc")
-														   .string());
-	}
-	if (index >= 28)
-	{
-		return ExpectedBytes(index - 27, std::filesystem::path(NANBUSTER_AE_SHADER_OUTPUT_ROOT));
-	}
 	if (index == 0)
 	{
 		return NaNBuster::TestFixtures::LoadCorrectedShader();
 	}
-	if (index == 27)
+	if (index == 35)
 	{
 		return NaNBuster::TestFixtures::LoadBinaryFile(
 			(std::filesystem::path(NANBUSTER_ISOTROPIC_SHADER_OUTPUT_DIR) / "patched.dxbc").string());
 	}
-	const auto targetRoot = outputRoot / NaNBuster::LambertShaderIdentities[1].ReferenceStem;
-	if (index == 1)
+	if (index == 70)
 	{
-		return NaNBuster::TestFixtures::LoadBinaryFile((targetRoot / "combined.dxbc").string());
+		return NaNBuster::TestFixtures::LoadBinaryFile((std::filesystem::path(NANBUSTER_AE_SHADER_OUTPUT_ROOT) /
+													NaNBuster::AEIsotropicSpecularReferenceStem / "patched.dxbc")
+													   .string());
 	}
-	if (index == 2)
+	if ((index >= 13 && index <= 16) || (index >= 48 && index <= 51))
 	{
-		return NaNBuster::TestFixtures::LoadBinaryFile((targetRoot / "anisotropic-clamped.dxbc").string());
+		const bool ae = index >= 48;
+		const auto root = ae ? std::filesystem::path(NANBUSTER_AE_SHADER_OUTPUT_ROOT) : outputRoot;
+		const auto &identity = ae ? NaNBuster::AELambertShaderIdentities[9] : NaNBuster::LambertShaderIdentities[9];
+		const auto slot = ae ? index - 48 : index - 13;
+		const char *filenames[] = {"direct-light-combined.dxbc", "direct-light-anisotropic.dxbc",
+			"direct-light-lambert.dxbc", "direct-light-clamped.dxbc"};
+		return NaNBuster::TestFixtures::LoadBinaryFile((root / identity.ReferenceStem / filenames[slot]).string());
 	}
-	const auto computeRoot = outputRoot / NaNBuster::LambertShaderIdentities[11].ReferenceStem;
-	if (index == 3)
+	if (index == 21 || index == 22 || index == 56 || index == 57)
 	{
-		return NaNBuster::TestFixtures::LoadBinaryFile((computeRoot / "combined.dxbc").string());
+		const bool ae = index >= 56;
+		const auto root = ae ? std::filesystem::path(NANBUSTER_AE_SHADER_OUTPUT_ROOT) : outputRoot;
+		const auto &identity = ae ? NaNBuster::AELambertShaderIdentities[6] : NaNBuster::LambertShaderIdentities[6];
+		const bool combined = index == 21 || index == 56;
+		return NaNBuster::TestFixtures::LoadBinaryFile((root / identity.ReferenceStem /
+			(combined ? "combined-reflected-light.dxbc" : "reflected-light-clamped.dxbc")).string());
 	}
-	if (index == 4)
+	if (index == 19 || index == 20 || index == 54 || index == 55)
 	{
-		return NaNBuster::TestFixtures::LoadBinaryFile((computeRoot / "anisotropic-clamped.dxbc").string());
+		const bool ae = index >= 54;
+		const auto root = ae ? std::filesystem::path(NANBUSTER_AE_SHADER_OUTPUT_ROOT) : outputRoot;
+		const auto &identity = ae ? NaNBuster::AELambertShaderIdentities[4] : NaNBuster::LambertShaderIdentities[4];
+		const bool combined = index == 19 || index == 54;
+		return NaNBuster::TestFixtures::LoadBinaryFile((root / identity.ReferenceStem /
+			(combined ? "combined-reflected-light.dxbc" : "reflected-light-clamped.dxbc")).string());
 	}
-	if (index >= 5 && index <= 14)
+	if (index >= 23 && index <= 34)
 	{
-		const std::size_t targetIndices[] = {2, 3, 5, 7, 9};
-		const auto targetRoot =
-			outputRoot / NaNBuster::LambertShaderIdentities[targetIndices[(index - 5) / 2]].ReferenceStem;
 		return NaNBuster::TestFixtures::LoadBinaryFile(
-			(targetRoot / (index % 2 == 1 ? "combined.dxbc" : "anisotropic-clamped.dxbc")).string());
+			(outputRoot / NaNBuster::LambertShaderIdentities[index - 23].ReferenceStem / "patched.dxbc").string());
 	}
+	if (index >= 58 && index <= 69)
+	{
+		return NaNBuster::TestFixtures::LoadBinaryFile((std::filesystem::path(NANBUSTER_AE_SHADER_OUTPUT_ROOT) /
+			NaNBuster::AELambertShaderIdentities[index - 58].ReferenceStem / "patched.dxbc").string());
+	}
+	if ((index >= 36 && index <= 47) || index == 52 || index == 53)
+	{
+		const std::size_t targetIndices[] = {1, 11, 2, 3, 5, 7};
+		const bool directTarget = index >= 52;
+		const auto pair = directTarget ? index - 52 : index - 36;
+		const auto targetIndex = directTarget ? 9 : targetIndices[pair / 2];
+		const auto targetRoot = std::filesystem::path(NANBUSTER_AE_SHADER_OUTPUT_ROOT) /
+			NaNBuster::AELambertShaderIdentities[targetIndex].ReferenceStem;
+		return NaNBuster::TestFixtures::LoadBinaryFile(
+			(targetRoot / (pair % 2 == 0 ? "combined.dxbc" : "anisotropic-clamped.dxbc")).string());
+	}
+	const std::size_t targetIndices[] = {1, 11, 2, 3, 5, 7};
+	const bool directTarget = index == 17 || index == 18;
+	const auto pair = directTarget ? index - 17 : index - 1;
+	const auto targetIndex = directTarget ? 9 : targetIndices[pair / 2];
+	const auto targetRoot = outputRoot / NaNBuster::LambertShaderIdentities[targetIndex].ReferenceStem;
 	return NaNBuster::TestFixtures::LoadBinaryFile(
-		(outputRoot / NaNBuster::LambertShaderIdentities[index - 15].ReferenceStem / "patched.dxbc").string());
+		(targetRoot / (pair % 2 == 0 ? "combined.dxbc" : "anisotropic-clamped.dxbc")).string());
 }
 } // namespace
 
@@ -95,7 +119,7 @@ auto main() -> int
 {
 	const NaNBuster::EmbeddedShaderPatchRegistry registry;
 	const auto entries = registry.Entries();
-	CHECK(entries.size() == 55);
+	CHECK(entries.size() == 71);
 
 	const std::filesystem::path outputRoot = NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT;
 	for (std::size_t i = 0; i < entries.size(); ++i)
@@ -105,68 +129,102 @@ auto main() -> int
 		CHECK(entry.CorrectedBytecode.size() == expectedBytes.size());
 		CHECK(std::equal(entry.CorrectedBytecode.begin(), entry.CorrectedBytecode.end(), expectedBytes.begin()));
 
-		if (i >= 28)
-		{
-			if (i == 54)
-			{
-				CHECK(entry.Fix == NaNBuster::FixId::IsotropicSpecularAA);
-				CHECK(entry.SourceIdentity == &NaNBuster::AEIsotropicSpecularTargetIdentity);
-			}
-			else if (i >= 42)
-			{
-				CHECK(entry.Fix == NaNBuster::FixId::LambertDecodeGuard);
-				CHECK(entry.SourceIdentity == &NaNBuster::AELambertShaderIdentities[i - 42].Identity);
-			}
-			else
-			{
-				const std::size_t targetIndices[] = {1, 11, 2, 3, 5, 7, 9};
-				const auto pair = i - 28;
-				CHECK(entry.Fix == (pair % 2 == 0 ? NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp
-												  : NaNBuster::FixId::AnisotropicSpecularClamp));
-				CHECK(entry.SourceIdentity == &NaNBuster::AELambertShaderIdentities[targetIndices[pair / 2]].Identity);
-			}
-		}
-		else if (i == 0)
+		if (i == 0)
 		{
 			CHECK(entry.Fix == NaNBuster::FixId::Color0LogClamp);
 			CHECK(entry.SourceIdentity == &NaNBuster::OriginalTargetIdentity);
 		}
-		else if (i == 1)
+		else if (i <= 12)
 		{
-			CHECK(entry.Fix == NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp);
-			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[1].Identity);
+			const std::size_t targetIndices[] = {1, 11, 2, 3, 5, 7};
+			const auto pair = i - 1;
+			CHECK(entry.Fix == (pair % 2 == 0 ? NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp
+											  : NaNBuster::FixId::AnisotropicSpecularClamp));
+			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[targetIndices[pair / 2]].Identity);
 		}
-		else if (i == 2)
+		else if (i <= 16)
 		{
-			CHECK(entry.Fix == NaNBuster::FixId::AnisotropicSpecularClamp);
-			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[1].Identity);
+			const NaNBuster::FixId fixes[] = {
+				NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp,
+				NaNBuster::FixId::AnisotropicSpecularClampWithReflectedLightLogClamp,
+				NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp,
+				NaNBuster::FixId::ReflectedLightLogClamp};
+			CHECK(entry.Fix == fixes[i - 13]);
+			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[9].Identity);
 		}
-		else if (i == 3)
+		else if (i <= 18)
 		{
-			CHECK(entry.Fix == NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp);
-			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[11].Identity);
+			CHECK(entry.Fix == (i == 17 ? NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp
+										 : NaNBuster::FixId::AnisotropicSpecularClamp));
+			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[9].Identity);
 		}
-		else if (i == 4)
+		else if (i <= 20)
 		{
-			CHECK(entry.Fix == NaNBuster::FixId::AnisotropicSpecularClamp);
-			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[11].Identity);
+			CHECK(entry.Fix == (i == 19 ? NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp
+										 : NaNBuster::FixId::ReflectedLightLogClamp));
+			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[4].Identity);
 		}
-		else if (i >= 5 && i <= 14)
+		else if (i <= 22)
 		{
-			const std::size_t targetIndices[] = {2, 3, 5, 7, 9};
-			CHECK(entry.Fix == (i % 2 == 1 ? NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp
-										   : NaNBuster::FixId::AnisotropicSpecularClamp));
-			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[targetIndices[(i - 5) / 2]].Identity);
+			CHECK(entry.Fix == (i == 21 ? NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp
+										 : NaNBuster::FixId::ReflectedLightLogClamp));
+			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[6].Identity);
 		}
-		else if (i == 27)
+		else if (i <= 34)
+		{
+			CHECK(entry.Fix == NaNBuster::FixId::LambertDecodeGuard);
+			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[i - 23].Identity);
+		}
+		else if (i == 35)
 		{
 			CHECK(entry.Fix == NaNBuster::FixId::IsotropicSpecularAA);
 			CHECK(entry.SourceIdentity == &NaNBuster::IsotropicSpecularTargetIdentity);
 		}
-		else
+		else if (i <= 47)
+		{
+			const std::size_t targetIndices[] = {1, 11, 2, 3, 5, 7};
+			const auto pair = i - 36;
+			CHECK(entry.Fix == (pair % 2 == 0 ? NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp
+											  : NaNBuster::FixId::AnisotropicSpecularClamp));
+			CHECK(entry.SourceIdentity == &NaNBuster::AELambertShaderIdentities[targetIndices[pair / 2]].Identity);
+		}
+		else if (i <= 51)
+		{
+			const NaNBuster::FixId fixes[] = {
+				NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp,
+				NaNBuster::FixId::AnisotropicSpecularClampWithReflectedLightLogClamp,
+				NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp,
+				NaNBuster::FixId::ReflectedLightLogClamp};
+			CHECK(entry.Fix == fixes[i - 48]);
+			CHECK(entry.SourceIdentity == &NaNBuster::AELambertShaderIdentities[9].Identity);
+		}
+		else if (i <= 53)
+		{
+			CHECK(entry.Fix == (i == 52 ? NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp
+										 : NaNBuster::FixId::AnisotropicSpecularClamp));
+			CHECK(entry.SourceIdentity == &NaNBuster::AELambertShaderIdentities[9].Identity);
+		}
+		else if (i <= 55)
+		{
+			CHECK(entry.Fix == (i == 54 ? NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp
+										 : NaNBuster::FixId::ReflectedLightLogClamp));
+			CHECK(entry.SourceIdentity == &NaNBuster::AELambertShaderIdentities[4].Identity);
+		}
+		else if (i <= 57)
+		{
+			CHECK(entry.Fix == (i == 56 ? NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp
+										 : NaNBuster::FixId::ReflectedLightLogClamp));
+			CHECK(entry.SourceIdentity == &NaNBuster::AELambertShaderIdentities[6].Identity);
+		}
+		else if (i <= 69)
 		{
 			CHECK(entry.Fix == NaNBuster::FixId::LambertDecodeGuard);
-			CHECK(entry.SourceIdentity == &NaNBuster::LambertShaderIdentities[i - 15].Identity);
+			CHECK(entry.SourceIdentity == &NaNBuster::AELambertShaderIdentities[i - 58].Identity);
+		}
+		else
+		{
+			CHECK(entry.Fix == NaNBuster::FixId::IsotropicSpecularAA);
+			CHECK(entry.SourceIdentity == &NaNBuster::AEIsotropicSpecularTargetIdentity);
 		}
 	}
 
@@ -174,12 +232,22 @@ auto main() -> int
 	const NaNBuster::EmbeddedShaderPatchRegistry second;
 	CHECK(second.Entries().data() == entries.data());
 
+	static_assert(static_cast<int>(NaNBuster::FixId::IsotropicSpecularAA) == 4);
+	static_assert(static_cast<int>(NaNBuster::FixId::ReflectedLightLogClamp) == 5);
+	static_assert(static_cast<int>(NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp) == 6);
+	static_assert(static_cast<int>(
+		NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp) == 7);
+	static_assert(static_cast<int>(NaNBuster::FixId::AnisotropicSpecularClampWithReflectedLightLogClamp) == 8);
 	constexpr NaNBuster::FixPolicy defaults;
 	CHECK(defaults.IsEnabled(NaNBuster::FixId::Color0LogClamp));
 	CHECK(defaults.IsEnabled(NaNBuster::FixId::LambertDecodeGuard));
 	CHECK(defaults.IsEnabled(NaNBuster::FixId::AnisotropicSpecularClamp));
 	CHECK(defaults.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp));
 	CHECK(defaults.IsEnabled(NaNBuster::FixId::IsotropicSpecularAA));
+	CHECK(defaults.IsEnabled(NaNBuster::FixId::ReflectedLightLogClamp));
+	CHECK(defaults.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp));
+	CHECK(defaults.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp));
+	CHECK(defaults.IsEnabled(NaNBuster::FixId::AnisotropicSpecularClampWithReflectedLightLogClamp));
 	constexpr NaNBuster::FixPolicy colorOff{.Color0LogClampEnabled = false, .LambertDecodeGuardEnabled = true};
 	CHECK(!colorOff.IsEnabled(NaNBuster::FixId::Color0LogClamp));
 	CHECK(colorOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuard));
@@ -188,10 +256,17 @@ auto main() -> int
 	CHECK(!lambertOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuard));
 	CHECK(lambertOff.IsEnabled(NaNBuster::FixId::AnisotropicSpecularClamp));
 	CHECK(!lambertOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp));
+	CHECK(lambertOff.IsEnabled(NaNBuster::FixId::ReflectedLightLogClamp));
+	CHECK(!lambertOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp));
+	CHECK(!lambertOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp));
+	CHECK(lambertOff.IsEnabled(NaNBuster::FixId::AnisotropicSpecularClampWithReflectedLightLogClamp));
 	constexpr NaNBuster::FixPolicy anisotropicOff{
 		.Color0LogClampEnabled = true, .LambertDecodeGuardEnabled = true, .AnisotropicSpecularClampEnabled = false};
 	CHECK(!anisotropicOff.IsEnabled(NaNBuster::FixId::AnisotropicSpecularClamp));
 	CHECK(!anisotropicOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClamp));
+	CHECK(!anisotropicOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp));
+	CHECK(!anisotropicOff.IsEnabled(NaNBuster::FixId::AnisotropicSpecularClampWithReflectedLightLogClamp));
+	CHECK(anisotropicOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp));
 	CHECK(anisotropicOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuard));
 	constexpr NaNBuster::FixPolicy bothOff{
 		.Color0LogClampEnabled = false, .LambertDecodeGuardEnabled = false, .AnisotropicSpecularClampEnabled = false};
@@ -201,17 +276,23 @@ auto main() -> int
 	CHECK(isotropicOff.IsEnabled(NaNBuster::FixId::Color0LogClamp));
 	CHECK(isotropicOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuard));
 	CHECK(isotropicOff.IsEnabled(NaNBuster::FixId::AnisotropicSpecularClamp));
+	constexpr NaNBuster::FixPolicy reflectedLightOff{.ReflectedLightLogClampEnabled = false};
+	CHECK(!reflectedLightOff.IsEnabled(NaNBuster::FixId::ReflectedLightLogClamp));
+	CHECK(!reflectedLightOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithReflectedLightLogClamp));
+	CHECK(!reflectedLightOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuardWithAnisotropicSpecularClampAndReflectedLightLogClamp));
+	CHECK(!reflectedLightOff.IsEnabled(NaNBuster::FixId::AnisotropicSpecularClampWithReflectedLightLogClamp));
+	CHECK(reflectedLightOff.IsEnabled(NaNBuster::FixId::LambertDecodeGuard));
 
 	NaNBuster::ByteView surviving;
 	NaNBuster::ByteView survivingAE;
 	{
 		const NaNBuster::EmbeddedShaderPatchRegistry scoped;
-		surviving = scoped.Entries()[15].CorrectedBytecode;
-		survivingAE = scoped.Entries()[42].CorrectedBytecode;
+		surviving = scoped.Entries()[23].CorrectedBytecode;
+		survivingAE = scoped.Entries()[58].CorrectedBytecode;
 	}
-	const auto expected = ExpectedBytes(15, outputRoot);
+	const auto expected = ExpectedBytes(23, outputRoot);
 	CHECK(std::equal(surviving.begin(), surviving.end(), expected.begin()));
-	const auto expectedAE = ExpectedBytes(42, outputRoot);
+	const auto expectedAE = ExpectedBytes(58, outputRoot);
 	CHECK(std::equal(survivingAE.begin(), survivingAE.end(), expectedAE.begin()));
 
 	if (g_failures != 0)
@@ -219,7 +300,7 @@ auto main() -> int
 		std::cerr << "Infrastructure.EmbeddedShaderPatchRegistry: " << g_failures << " check(s) failed.\n";
 		return EXIT_FAILURE;
 	}
-	std::cout << "Infrastructure.EmbeddedShaderPatchRegistry: all checks passed (55 immutable entries, stable views, "
+	std::cout << "Infrastructure.EmbeddedShaderPatchRegistry: all checks passed (71 immutable entries, stable views, "
 				 "policy tags).\n";
 	return EXIT_SUCCESS;
 }

@@ -2,6 +2,8 @@
 #include "Core/DxbcHashWriter.h"
 #include "Core/DxbcInspector.h"
 #include "Core/DxbcLambertGuardPatcher.h"
+#include "Core/DxbcDirectLightLogClampPatcher.h"
+#include "Core/DxbcReflectedLightLogClampPatcher.h"
 #include "Core/LambertShaderIdentities.h"
 #include "Core/ShaderIdentityMatcher.h"
 
@@ -113,7 +115,9 @@ auto main(int argc, char *argv[]) -> int
 		if (argc < 3 || argc > 6)
 		{
 			std::cerr << "usage: LambertShaderPatcher <original.dxbc> <output.dxbc> [--variant-of <OG hash>] "
-						 "[--anisotropic-clamp|--combined-anisotropic-clamp]\n";
+						 "[--anisotropic-clamp|--combined-anisotropic-clamp|--reflected-light-clamp|"
+							 "--combined-reflected-light-clamp|--direct-light-clamp|--direct-light-lambert|--direct-light-anisotropic|"
+							 "--direct-light-combined]\n";
 			return static_cast<int>(ExitCode::Usage);
 		}
 
@@ -134,6 +138,12 @@ auto main(int argc, char *argv[]) -> int
 			LambertOnly,
 			AnisotropicClamp,
 			CombinedAnisotropicClamp,
+			ReflectedLightClamp,
+			CombinedReflectedLightClamp,
+			DirectLightClamp,
+			DirectLightWithLambert,
+			DirectLightWithAnisotropic,
+			DirectLightCombined,
 		};
 		PatchMode mode = PatchMode::LambertOnly;
 		if (nextArgument < argc)
@@ -150,6 +160,30 @@ auto main(int argc, char *argv[]) -> int
 			else if (option == "--combined-anisotropic-clamp")
 			{
 				mode = PatchMode::CombinedAnisotropicClamp;
+			}
+			else if (option == "--reflected-light-clamp")
+			{
+				mode = PatchMode::ReflectedLightClamp;
+			}
+			else if (option == "--combined-reflected-light-clamp")
+			{
+				mode = PatchMode::CombinedReflectedLightClamp;
+			}
+			else if (option == "--direct-light-clamp")
+			{
+				mode = PatchMode::DirectLightClamp;
+			}
+			else if (option == "--direct-light-lambert")
+			{
+				mode = PatchMode::DirectLightWithLambert;
+			}
+			else if (option == "--direct-light-anisotropic")
+			{
+				mode = PatchMode::DirectLightWithAnisotropic;
+			}
+			else if (option == "--direct-light-combined")
+			{
+				mode = PatchMode::DirectLightCombined;
 			}
 			else
 			{
@@ -212,11 +246,26 @@ auto main(int argc, char *argv[]) -> int
 							" at offset " + std::to_string(inspected.error().Offset));
 		}
 
-		if (mode != PatchMode::LambertOnly && identityIndex != 1 && identityIndex != 2 && identityIndex != 3 &&
+		const bool anisotropicMode = mode == PatchMode::AnisotropicClamp || mode == PatchMode::CombinedAnisotropicClamp;
+		const bool reflectedLightMode =
+			mode == PatchMode::ReflectedLightClamp || mode == PatchMode::CombinedReflectedLightClamp;
+		const bool directLightMode = mode == PatchMode::DirectLightClamp || mode == PatchMode::DirectLightWithLambert ||
+			mode == PatchMode::DirectLightWithAnisotropic || mode == PatchMode::DirectLightCombined;
+		if (anisotropicMode && identityIndex != 1 && identityIndex != 2 && identityIndex != 3 &&
 			identityIndex != 5 && identityIndex != 7 && identityIndex != 9 && identityIndex != 11)
 		{
 			return Fail(ExitCode::IdentityFailure,
 						"anisotropic clamp modes are approved only for the seven exact anisotropic originals");
+		}
+		if (reflectedLightMode && identityIndex != 4 && identityIndex != 6)
+		{
+			return Fail(ExitCode::IdentityFailure,
+						"reflected-light clamp modes are approved only for exact 5641 and 5764");
+		}
+		if (directLightMode && identityIndex != 9)
+		{
+			return Fail(ExitCode::IdentityFailure,
+						"direct-light clamp modes are approved only for exact 5836");
 		}
 
 		std::vector<std::byte> corrected;
@@ -232,7 +281,7 @@ auto main(int argc, char *argv[]) -> int
 			}
 			corrected = std::move(patched->Bytes);
 		}
-		else
+		else if (anisotropicMode)
 		{
 			const bool combined = mode == PatchMode::CombinedAnisotropicClamp;
 			auto patched = NaNBuster::DxbcAnisotropicSpecularClampPatcher{}.Patch(*inspected, *identity, combined);
@@ -243,6 +292,33 @@ auto main(int argc, char *argv[]) -> int
 								" at offset " + std::to_string(patched.error().Offset));
 			}
 			insertedBytes = combined ? 196 : 28;
+			corrected = std::move(patched->Bytes);
+		}
+		else if (reflectedLightMode)
+		{
+			const bool combined = mode == PatchMode::CombinedReflectedLightClamp;
+			auto patched = NaNBuster::DxbcReflectedLightLogClampPatcher{}.Patch(*inspected, *identity, combined);
+			if (!patched)
+			{
+				return Fail(ExitCode::PatchFailure,
+							"reflected-light clamp patch failed: " + std::string(ErrorName(patched.error().Code)) +
+								" at offset " + std::to_string(patched.error().Offset));
+			}
+			insertedBytes = identityIndex == 6 ? (combined ? 208 : 40) : (combined ? 292 : 124);
+			corrected = std::move(patched->Bytes);
+		}
+		else
+		{
+			const bool lambert = mode == PatchMode::DirectLightWithLambert || mode == PatchMode::DirectLightCombined;
+			const bool anisotropic = mode == PatchMode::DirectLightWithAnisotropic || mode == PatchMode::DirectLightCombined;
+			auto patched = NaNBuster::DxbcDirectLightLogClampPatcher{}.Patch(*inspected, *identity, lambert, anisotropic);
+			if (!patched)
+			{
+				return Fail(ExitCode::PatchFailure,
+							"direct-light clamp patch failed: " + std::string(ErrorName(patched.error().Code)) +
+								" at offset " + std::to_string(patched.error().Offset));
+			}
+			insertedBytes = lambert && anisotropic ? 280 : lambert ? 252 : anisotropic ? 112 : 84;
 			corrected = std::move(patched->Bytes);
 		}
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0.0
+
+- Added independent default-on `ReflectedLightLogClamp` coverage for exact OG/AE 5641, clamping the second reflected-light dot-product triplet before exponent 2.2 with canonical `max r0.yzw,r0.yyzw,l(0,0,0,0)`.
+- Added four offline payloads and four registry mappings, bringing the registry to 59 entries while preserving independent Lambert behavior and all 32 five-fix policy combinations.
+- Verified deterministic generation, exact ASM/structure, D3D11 creation, all four OG/dual build configurations with 28/28 tests each, and actual frame 276702 replay: the NaN red channel becomes zero, green/blue/alpha and four valid comparison fragments remain unchanged, and downstream values are finite.
+- Extended `ReflectedLightLogClamp` to the earlier direct-light triplet with three scalar in-place MAX instructions. Frame 233560 replay makes earlier red zero, preserves green/blue/alpha and canonical `o1`, keeps four valid comparison fragments byte-identical, and leaves downstream EID 54064 finite.
+- Earlier scalar and noncanonical vector candidates failed replay and were rejected. The final canonical payload preserves valid channels and is the only accepted 5641 correction.
+- Extended `ReflectedLightLogClamp` to exact OG/AE 5836 with three scalar direct-light clamps and eight offline payloads covering every Lambert/anisotropic/reflected combination. The registry now has 71 entries and preserves all 32 five-fix policies without a new INI key.
+- Verified exact ASM/structure, D3D11 creation, all four OG/dual builds with 30/30 tests each, and frame 270063 replay: target red becomes zero, green/blue/alpha and anisotropic `o1` are preserved, four finite comparisons are byte-identical, and downstream EID 58572 is finite.
+- Extended `ReflectedLightLogClamp` to exact OG/AE 5764 with canonical `max r0.yzw,r0.yyzw,l(0,0,0,0)` and four direct-only/Lambert-combined payloads. A mistaken all-three-zero gate was rejected; successor frame 264289 replay makes negative red zero while exactly preserving positive green/blue, alpha, `o1`, and four valid comparisons.
+- Verified the cumulative candidate on OG and Nvidia AE with expected substitution and independent toggle behavior, ordinary rendering, save/load, and clean logs. The user reports the investigated fog NaN artifacts are gone. AMD AE user confirmation remains pending, so the dual release remains prerelease.
+
 ## 0.3.0.0
 
 - Added one dual-runtime DLL for Fallout 4 OG 1.10.163 and AE 1.11.240, with exact-fingerprint pixel and compute hooks for each runtime.

@@ -166,6 +166,40 @@ auto main() -> int
 	CHECK(result.Policy.IsotropicSpecularAAEnabled);
 	CHECK(result.IsotropicSpecularAAInvalid);
 
+	result = NaNBuster::IniConfigLoader::Load(root / "missing-reflected.ini");
+	CHECK(result.Policy.ReflectedLightLogClampEnabled);
+	CHECK(!result.ReflectedLightLogClampInvalid);
+
+	WriteFile(path, "[Fixes]\nReflectedLightLogClamp=false\n");
+	result = NaNBuster::IniConfigLoader::Load(path);
+	CHECK(!result.Policy.ReflectedLightLogClampEnabled);
+	CHECK(!result.ReflectedLightLogClampInvalid);
+
+	WriteFile(path, "[Fixes]\nReflectedLightLogClamp=0\n");
+	result = NaNBuster::IniConfigLoader::Load(path);
+	CHECK(!result.Policy.ReflectedLightLogClampEnabled);
+	CHECK(!result.ReflectedLightLogClampInvalid);
+
+	WriteFile(path, "[Fixes]\nReflectedLightLogClamp=FaLsE\n");
+	result = NaNBuster::IniConfigLoader::Load(path);
+	CHECK(!result.Policy.ReflectedLightLogClampEnabled);
+	CHECK(!result.ReflectedLightLogClampInvalid);
+
+	WriteFile(path, "[Fixes]\nReflectedLightLogClamp= TRUE \n");
+	result = NaNBuster::IniConfigLoader::Load(path);
+	CHECK(result.Policy.ReflectedLightLogClampEnabled);
+	CHECK(!result.ReflectedLightLogClampInvalid);
+
+	WriteFile(path, "[Fixes]\nReflectedLightLogClamp=unknown\n");
+	result = NaNBuster::IniConfigLoader::Load(path);
+	CHECK(result.Policy.ReflectedLightLogClampEnabled);
+	CHECK(result.ReflectedLightLogClampInvalid);
+
+	WriteFile(path, "[Fixes]\nReflectedLightLogClamp=\n");
+	result = NaNBuster::IniConfigLoader::Load(path);
+	CHECK(result.Policy.ReflectedLightLogClampEnabled);
+	CHECK(result.ReflectedLightLogClampInvalid);
+
 	WriteFile(path, "[Fixes]\nColor0LogClamp=" + std::string(128, 'x') + "\n");
 	result = NaNBuster::IniConfigLoader::Load(path);
 	CHECK(result.Policy.Color0LogClampEnabled);
@@ -180,6 +214,8 @@ auto main() -> int
 	CHECK(packaged.Policy.LambertDecodeGuardEnabled);
 	CHECK(packaged.Policy.AnisotropicSpecularClampEnabled);
 	CHECK(packaged.Policy.IsotropicSpecularAAEnabled);
+	CHECK(packaged.Policy.ReflectedLightLogClampEnabled);
+	CHECK(!packaged.ReflectedLightLogClampInvalid);
 	CHECK(!packaged.Color0LogClampInvalid);
 	CHECK(!packaged.LambertDecodeGuardInvalid);
 	CHECK(!packaged.AnisotropicSpecularClampInvalid);

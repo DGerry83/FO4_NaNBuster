@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 4.3.0)
 
 set(COMMONLIB_PLUGIN_NAME "NaNBuster")
 set(COMMONLIB_PLUGIN_AUTHOR "DGerry83")
-set(COMMONLIB_PLUGIN_VERSION "0.3.0.0")
+set(COMMONLIB_PLUGIN_VERSION "0.4.0.0")
 set(COMMONLIB_PLUGIN_LICENSE "MIT")
 set(COMMONLIB_PLUGIN_DESCRIPTION "Fallout 4 shader artifact fixes")
 
@@ -115,6 +115,8 @@ add_library(NaNBuster.Core STATIC
 	src/Core/DxbcInspector.cpp
 	src/Core/DxbcIsotropicSpecularAAPatcher.cpp
 	src/Core/DxbcLambertGuardPatcher.cpp
+	src/Core/DxbcDirectLightLogClampPatcher.cpp
+	src/Core/DxbcReflectedLightLogClampPatcher.cpp
 	src/Core/ShaderIdentityMatcher.cpp
 	src/Core/ShaderTriage.cpp
 	src/Core/TargetShaderMatcher.cpp
@@ -369,6 +371,97 @@ foreach(hash IN LISTS NANBUSTER_LAMBERT_SHADER_HASHES)
 			"${anisotropicDxbc}" "${anisotropicInc}" "${anisotropicAsm}"
 			"${combinedDxbc}" "${combinedInc}" "${combinedAsm}")
 	endif()
+	if(hash STREQUAL "def41f6e-9dbcf63b-4c43cf22-4eea0bb4" OR
+		hash STREQUAL "d75dfae6-af7b9aa5-1a0374d8-3d186619")
+		foreach(reflectedMode IN ITEMS ReflectedLight CombinedReflectedLight)
+			if(reflectedMode STREQUAL "ReflectedLight")
+				set(reflectedStem "reflected-light-clamped")
+				set(reflectedOption "--reflected-light-clamp")
+			else()
+				set(reflectedStem "combined-reflected-light")
+				set(reflectedOption "--combined-reflected-light-clamp")
+			endif()
+			set(reflectedDxbc "${outputDir}/${reflectedStem}.dxbc")
+			set(reflectedInc "${outputDir}/${reflectedStem}.inc")
+			set(reflectedAsm "${outputDir}/${reflectedStem}.asm")
+			add_custom_command(
+				OUTPUT "${reflectedDxbc}"
+				COMMAND "${CMAKE_COMMAND}" -E make_directory "${outputDir}"
+				COMMAND "$<TARGET_FILE:LambertShaderPatcher>" "${originalDxbc}" "${reflectedDxbc}" ${reflectedOption}
+				DEPENDS LambertShaderPatcher "${originalDxbc}"
+				COMMENT "NaNBuster: generating ${reflectedStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			add_custom_command(
+				OUTPUT "${reflectedInc}"
+				COMMAND "${CMAKE_COMMAND}"
+					"-DNANBUSTER_INPUT=${reflectedDxbc}"
+					"-DNANBUSTER_OUTPUT=${reflectedInc}"
+					"-DNANBUSTER_SYMBOL=${reflectedMode}_${symbolSuffix}"
+					-P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShader.cmake"
+				DEPENDS "${reflectedDxbc}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShader.cmake"
+				COMMENT "NaNBuster: embedding ${reflectedStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			add_custom_command(
+				OUTPUT "${reflectedAsm}"
+				COMMAND "${CMAKE_COMMAND}" -E make_directory "${outputDir}"
+				COMMAND "${NANBUSTER_FXC_EXE}" /dumpbin "${reflectedDxbc}" /Fx "${reflectedAsm}"
+				DEPENDS "${reflectedDxbc}"
+				COMMENT "NaNBuster: disassembling ${reflectedStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			list(APPEND NANBUSTER_LAMBERT_GENERATED_OUTPUTS "${reflectedDxbc}" "${reflectedInc}" "${reflectedAsm}")
+		endforeach()
+	endif()
+	if(hash STREQUAL "262c37a4-f4966781-271cf8ba-64c06ec1")
+		foreach(directMode IN ITEMS DirectLight DirectLightLambert DirectLightAnisotropic DirectLightCombined)
+			if(directMode STREQUAL "DirectLight")
+				set(directStem "direct-light-clamped")
+				set(directOption "--direct-light-clamp")
+			elseif(directMode STREQUAL "DirectLightLambert")
+				set(directStem "direct-light-lambert")
+				set(directOption "--direct-light-lambert")
+			elseif(directMode STREQUAL "DirectLightAnisotropic")
+				set(directStem "direct-light-anisotropic")
+				set(directOption "--direct-light-anisotropic")
+			else()
+				set(directStem "direct-light-combined")
+				set(directOption "--direct-light-combined")
+			endif()
+			set(directDxbc "${outputDir}/${directStem}.dxbc")
+			set(directInc "${outputDir}/${directStem}.inc")
+			set(directAsm "${outputDir}/${directStem}.asm")
+			add_custom_command(
+				OUTPUT "${directDxbc}"
+				COMMAND "${CMAKE_COMMAND}" -E make_directory "${outputDir}"
+				COMMAND "$<TARGET_FILE:LambertShaderPatcher>" "${originalDxbc}" "${directDxbc}" ${directOption}
+				DEPENDS LambertShaderPatcher "${originalDxbc}"
+				COMMENT "NaNBuster: generating ${directStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			add_custom_command(
+				OUTPUT "${directInc}"
+				COMMAND "${CMAKE_COMMAND}"
+					"-DNANBUSTER_INPUT=${directDxbc}"
+					"-DNANBUSTER_OUTPUT=${directInc}"
+					"-DNANBUSTER_SYMBOL=${directMode}_${symbolSuffix}"
+					-P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShader.cmake"
+				DEPENDS "${directDxbc}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShader.cmake"
+				COMMENT "NaNBuster: embedding ${directStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			add_custom_command(
+				OUTPUT "${directAsm}"
+				COMMAND "${CMAKE_COMMAND}" -E make_directory "${outputDir}"
+				COMMAND "${NANBUSTER_FXC_EXE}" /dumpbin "${directDxbc}" /Fx "${directAsm}"
+				DEPENDS "${directDxbc}"
+				COMMENT "NaNBuster: disassembling ${directStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			list(APPEND NANBUSTER_LAMBERT_GENERATED_OUTPUTS "${directDxbc}" "${directInc}" "${directAsm}")
+		endforeach()
+	endif()
 	list(APPEND NANBUSTER_LAMBERT_GENERATED_OUTPUTS "${patchedDxbc}" "${patchedInc}" "${patchedAsm}" "${originalNormalizedAsm}")
 	list(APPEND NANBUSTER_LAMBERT_INCLUDE_DIRS "${outputDir}")
 endforeach()
@@ -566,6 +659,97 @@ foreach(hash IN LISTS NANBUSTER_AE_SHADER_STEMS)
 		list(APPEND NANBUSTER_AE_GENERATED_OUTPUTS
 			"${anisotropicDxbc}" "${anisotropicInc}" "${anisotropicAsm}"
 			"${combinedDxbc}" "${combinedInc}" "${combinedAsm}")
+	endif()
+	if(hash STREQUAL "def41f6e-9dbcf63b-4c43cf22-4eea0bb4" OR
+		hash STREQUAL "d75dfae6-af7b9aa5-1a0374d8-3d186619")
+		foreach(reflectedMode IN ITEMS ReflectedLight CombinedReflectedLight)
+			if(reflectedMode STREQUAL "ReflectedLight")
+				set(reflectedStem "reflected-light-clamped")
+				set(reflectedOption "--reflected-light-clamp")
+			else()
+				set(reflectedStem "combined-reflected-light")
+				set(reflectedOption "--combined-reflected-light-clamp")
+			endif()
+			set(reflectedDxbc "${outputDir}/${reflectedStem}.dxbc")
+			set(reflectedInc "${outputDir}/${reflectedStem}.inc")
+			set(reflectedAsm "${outputDir}/${reflectedStem}.asm")
+			add_custom_command(
+				OUTPUT "${reflectedDxbc}"
+				COMMAND "${CMAKE_COMMAND}" -E make_directory "${outputDir}"
+				COMMAND "$<TARGET_FILE:LambertShaderPatcher>" "${originalDxbc}" "${reflectedDxbc}" --variant-of "${hash}" ${reflectedOption}
+				DEPENDS LambertShaderPatcher "${originalDxbc}"
+				COMMENT "NaNBuster: generating AE ${reflectedStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			add_custom_command(
+				OUTPUT "${reflectedInc}"
+				COMMAND "${CMAKE_COMMAND}"
+					"-DNANBUSTER_INPUT=${reflectedDxbc}"
+					"-DNANBUSTER_OUTPUT=${reflectedInc}"
+					"-DNANBUSTER_SYMBOL=AE_${reflectedMode}_${symbolSuffix}"
+					-P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShader.cmake"
+				DEPENDS "${reflectedDxbc}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShader.cmake"
+				COMMENT "NaNBuster: embedding AE ${reflectedStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			add_custom_command(
+				OUTPUT "${reflectedAsm}"
+				COMMAND "${CMAKE_COMMAND}" -E make_directory "${outputDir}"
+				COMMAND "${NANBUSTER_FXC_EXE}" /dumpbin "${reflectedDxbc}" /Fx "${reflectedAsm}"
+				DEPENDS "${reflectedDxbc}"
+				COMMENT "NaNBuster: disassembling AE ${reflectedStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			list(APPEND NANBUSTER_AE_GENERATED_OUTPUTS "${reflectedDxbc}" "${reflectedInc}" "${reflectedAsm}")
+		endforeach()
+	endif()
+	if(hash STREQUAL "262c37a4-f4966781-271cf8ba-64c06ec1")
+		foreach(directMode IN ITEMS DirectLight DirectLightLambert DirectLightAnisotropic DirectLightCombined)
+			if(directMode STREQUAL "DirectLight")
+				set(directStem "direct-light-clamped")
+				set(directOption "--direct-light-clamp")
+			elseif(directMode STREQUAL "DirectLightLambert")
+				set(directStem "direct-light-lambert")
+				set(directOption "--direct-light-lambert")
+			elseif(directMode STREQUAL "DirectLightAnisotropic")
+				set(directStem "direct-light-anisotropic")
+				set(directOption "--direct-light-anisotropic")
+			else()
+				set(directStem "direct-light-combined")
+				set(directOption "--direct-light-combined")
+			endif()
+			set(directDxbc "${outputDir}/${directStem}.dxbc")
+			set(directInc "${outputDir}/${directStem}.inc")
+			set(directAsm "${outputDir}/${directStem}.asm")
+			add_custom_command(
+				OUTPUT "${directDxbc}"
+				COMMAND "${CMAKE_COMMAND}" -E make_directory "${outputDir}"
+				COMMAND "$<TARGET_FILE:LambertShaderPatcher>" "${originalDxbc}" "${directDxbc}" --variant-of "${hash}" ${directOption}
+				DEPENDS LambertShaderPatcher "${originalDxbc}"
+				COMMENT "NaNBuster: generating AE ${directStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			add_custom_command(
+				OUTPUT "${directInc}"
+				COMMAND "${CMAKE_COMMAND}"
+					"-DNANBUSTER_INPUT=${directDxbc}"
+					"-DNANBUSTER_OUTPUT=${directInc}"
+					"-DNANBUSTER_SYMBOL=AE_${directMode}_${symbolSuffix}"
+					-P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShader.cmake"
+				DEPENDS "${directDxbc}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShader.cmake"
+				COMMENT "NaNBuster: embedding AE ${directStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			add_custom_command(
+				OUTPUT "${directAsm}"
+				COMMAND "${CMAKE_COMMAND}" -E make_directory "${outputDir}"
+				COMMAND "${NANBUSTER_FXC_EXE}" /dumpbin "${directDxbc}" /Fx "${directAsm}"
+				DEPENDS "${directDxbc}"
+				COMMENT "NaNBuster: disassembling AE ${directStem} DXBC ${symbolSuffix}"
+				VERBATIM
+			)
+			list(APPEND NANBUSTER_AE_GENERATED_OUTPUTS "${directDxbc}" "${directInc}" "${directAsm}")
+		endforeach()
 	endif()
 endforeach()
 
