@@ -192,6 +192,31 @@ add_dependencies(Infrastructure.DirectLightLogClampValidation.Tests NaNBuster.Ge
 add_test(NAME Infrastructure.DirectLightLogClampValidation COMMAND Infrastructure.DirectLightLogClampValidation.Tests)
 
 
+add_executable(Infrastructure.ComputeDirectLightLogClampValidation.Tests ComputeDirectLightLogClampValidationTests.cpp)
+
+target_link_libraries(Infrastructure.ComputeDirectLightLogClampValidation.Tests PRIVATE NaNBuster.Core d3d11)
+
+target_include_directories(
+	Infrastructure.ComputeDirectLightLogClampValidation.Tests
+	PRIVATE
+		"${CMAKE_SOURCE_DIR}/src"
+		"${CMAKE_SOURCE_DIR}/tests"
+		"${CMAKE_SOURCE_DIR}/build/shaders"
+)
+
+target_compile_definitions(
+	Infrastructure.ComputeDirectLightLogClampValidation.Tests
+	PRIVATE
+		NANBUSTER_ORIGINAL_SHADER_PATH="${CMAKE_SOURCE_DIR}/references/shaders/PS49B6A21CI0O1/original.dxbc"
+		NANBUSTER_COMPUTE_DIRECT_LIGHT_REFERENCE_ROOT="${NANBUSTER_COMPUTE_DIRECT_LIGHT_REFERENCE_ROOT}"
+		NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT="${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT}"
+)
+
+add_dependencies(Infrastructure.ComputeDirectLightLogClampValidation.Tests NaNBuster.GeneratedComputeDirectLightShader)
+
+add_test(NAME Infrastructure.ComputeDirectLightLogClampValidation COMMAND Infrastructure.ComputeDirectLightLogClampValidation.Tests)
+
+
 add_executable(Infrastructure.IsotropicSpecularAAValidation.Tests IsotropicSpecularAAValidationTests.cpp)
 
 target_link_libraries(Infrastructure.IsotropicSpecularAAValidation.Tests PRIVATE NaNBuster.Core d3d11)
@@ -267,6 +292,7 @@ target_compile_definitions(
 		NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT="${NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT}"
 		NANBUSTER_ISOTROPIC_SHADER_OUTPUT_DIR="${NANBUSTER_ISOTROPIC_SHADER_OUTPUT_DIR}"
 		NANBUSTER_AE_SHADER_OUTPUT_ROOT="${NANBUSTER_AE_SHADER_OUTPUT_ROOT}"
+		NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT="${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT}"
 )
 
 add_dependencies(Infrastructure.EmbeddedShaderPatchRegistry.Tests NaNBuster.GeneratedShader)
@@ -321,6 +347,8 @@ target_compile_definitions(
 		NANBUSTER_CORRECTED_SHADER_PATH="${NANBUSTER_PATCHED_DXBC}"
 		NANBUSTER_LAMBERT_REFERENCE_ROOT="${CMAKE_SOURCE_DIR}/references/shaders/LambertDecode"
 		NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT="${NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT}"
+		NANBUSTER_COMPUTE_DIRECT_LIGHT_REFERENCE_ROOT="${NANBUSTER_COMPUTE_DIRECT_LIGHT_REFERENCE_ROOT}"
+		NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT="${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT}"
 )
 
 add_dependencies(Infrastructure.ComputeShaderCreationHook.Tests NaNBuster.GeneratedShader)

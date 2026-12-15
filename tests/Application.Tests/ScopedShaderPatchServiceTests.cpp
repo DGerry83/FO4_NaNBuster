@@ -1,6 +1,7 @@
 #include "Application/ShaderPatchRegistry.h"
 #include "Application/ShaderPatchService.h"
 #include "Core/AEShaderVariantIdentities.h"
+#include "Core/ComputeDirectLightShaderIdentity.h"
 #include "Core/IsotropicSpecularShaderIdentity.h"
 #include "Core/LambertShaderIdentities.h"
 #include "TestShaderFixtures.h"
@@ -132,6 +133,11 @@ class TestRegistry final : public NaNBuster::IShaderPatchRegistry
 		m_originals.push_back(NaNBuster::TestFixtures::LoadBinaryFile(
 			(aeRoot / NaNBuster::AEIsotropicSpecularReferenceStem / "original.dxbc").string()));
 		Add(26, NaNBuster::FixId::IsotropicSpecularAA, &NaNBuster::AEIsotropicSpecularTargetIdentity);
+
+		m_originals.push_back(NaNBuster::TestFixtures::LoadBinaryFile(
+			(std::filesystem::path(NANBUSTER_COMPUTE_DIRECT_LIGHT_REFERENCE_ROOT) /
+				NaNBuster::ComputeDirectLightReferenceStem / "original.dxbc").string()));
+		Add(27, NaNBuster::FixId::ReflectedLightLogClamp, &NaNBuster::ComputeDirectLightTargetIdentity);
 	}
 
 	auto Entries() const noexcept -> std::span<const NaNBuster::ShaderPatchEntry> override
@@ -175,9 +181,9 @@ class TestRegistry final : public NaNBuster::IShaderPatchRegistry
 	}
 
 	std::vector<std::vector<std::byte>> m_originals;
-	std::array<std::byte, 71> m_corrected{};
-	std::array<NaNBuster::ShaderPatchEntry, 71> m_entries{};
-	std::array<std::size_t, 71> m_entryOriginals{};
+	std::array<std::byte, 72> m_corrected{};
+	std::array<NaNBuster::ShaderPatchEntry, 72> m_entries{};
+	std::array<std::size_t, 72> m_entryOriginals{};
 	std::size_t m_entryCount = 0;
 };
 
@@ -234,6 +240,7 @@ auto main() -> int
 							 : NaNBuster::FixId::LambertDecodeGuard;
 		ExpectSelection(registry, allEnabled, i, fix);
 	}
+	ExpectSelection(registry, allEnabled, 27, NaNBuster::FixId::ReflectedLightLogClamp);
 
 	const NaNBuster::ShaderPatchService lambertOff(registry,
 												   NaNBuster::FixPolicy{.Color0LogClampEnabled = true,
@@ -331,6 +338,7 @@ auto main() -> int
 	{
 		ExpectPassthrough(allOff, registry.Original(i));
 	}
+	ExpectPassthrough(allOff, registry.Original(27));
 
 	for (unsigned mask = 0; mask < 32; ++mask)
 	{
@@ -346,7 +354,7 @@ auto main() -> int
 																  .IsotropicSpecularAAEnabled = isotropicEnabled,
 																  .ReflectedLightLogClampEnabled = reflectedLightEnabled,
 															  });
-		for (std::size_t originalIndex = 0; originalIndex < 27; ++originalIndex)
+		for (std::size_t originalIndex = 0; originalIndex < 28; ++originalIndex)
 		{
 			if (originalIndex == 0)
 			{
@@ -365,6 +373,18 @@ auto main() -> int
 				if (isotropicEnabled)
 				{
 					ExpectSelection(registry, service, originalIndex, NaNBuster::FixId::IsotropicSpecularAA);
+				}
+				else
+				{
+					ExpectPassthrough(service, registry.Original(originalIndex));
+				}
+				continue;
+			}
+			if (originalIndex == 27)
+			{
+				if (reflectedLightEnabled)
+				{
+					ExpectSelection(registry, service, originalIndex, NaNBuster::FixId::ReflectedLightLogClamp);
 				}
 				else
 				{
@@ -416,7 +436,7 @@ auto main() -> int
 		}
 	}
 
-	for (std::size_t originalIndex = 0; originalIndex < 27; ++originalIndex)
+	for (std::size_t originalIndex = 0; originalIndex < 28; ++originalIndex)
 	{
 		const auto input = registry.Original(originalIndex);
 		ExpectPassthrough(allEnabled, NaNBuster::ByteView{});
@@ -501,6 +521,11 @@ auto main() -> int
 					  NaNBuster::TestFixtures::AsByteView(NaNBuster::TestFixtures::LoadBinaryFile(
 						  (aeOutputRoot / NaNBuster::AEIsotropicSpecularReferenceStem / "patched.dxbc").string())));
 
+	const auto correctedCompute = NaNBuster::TestFixtures::LoadBinaryFile(
+		(std::filesystem::path(NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT) /
+			NaNBuster::ComputeDirectLightReferenceStem / "patched.dxbc").string());
+	ExpectPassthrough(allEnabled, NaNBuster::TestFixtures::AsByteView(correctedCompute));
+
 	const auto corrected = NaNBuster::TestFixtures::LoadCorrectedShader();
 	ExpectPassthrough(allEnabled, NaNBuster::TestFixtures::AsByteView(corrected));
 	ExpectPassthrough(allEnabled, NaNBuster::ByteView{});
@@ -518,7 +543,7 @@ auto main() -> int
 		std::cerr << "Application.ScopedShaderPatchService: " << g_failures << " check(s) failed.\n";
 		return EXIT_FAILURE;
 	}
-	std::cout << "Application.ScopedShaderPatchService: all checks passed (27 identities, 71 entries, 32 policies, "
+	std::cout << "Application.ScopedShaderPatchService: all checks passed (28 identities, 72 entries, 32 policies, "
 				 "independent toggles, passthrough).\n";
 	return EXIT_SUCCESS;
 }

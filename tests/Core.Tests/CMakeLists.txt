@@ -223,6 +223,27 @@ target_compile_definitions(
 add_test(NAME Core.DxbcDirectLightLogClampPatcher COMMAND Core.DxbcDirectLightLogClampPatcher.Tests)
 
 
+add_executable(Core.DxbcComputeDirectLightLogClampPatcher.Tests DxbcComputeDirectLightLogClampPatcherTests.cpp)
+
+target_link_libraries(Core.DxbcComputeDirectLightLogClampPatcher.Tests PRIVATE NaNBuster.Core)
+
+target_include_directories(
+	Core.DxbcComputeDirectLightLogClampPatcher.Tests
+	PRIVATE
+		"${CMAKE_SOURCE_DIR}/src"
+		"${CMAKE_SOURCE_DIR}/tests"
+)
+
+target_compile_definitions(
+	Core.DxbcComputeDirectLightLogClampPatcher.Tests
+	PRIVATE
+		NANBUSTER_ORIGINAL_SHADER_PATH="${CMAKE_SOURCE_DIR}/references/shaders/PS49B6A21CI0O1/original.dxbc"
+		NANBUSTER_COMPUTE_DIRECT_LIGHT_REFERENCE_ROOT="${NANBUSTER_COMPUTE_DIRECT_LIGHT_REFERENCE_ROOT}"
+)
+
+add_test(NAME Core.DxbcComputeDirectLightLogClampPatcher COMMAND Core.DxbcComputeDirectLightLogClampPatcher.Tests)
+
+
 add_executable(Core.DxbcIsotropicSpecularAAPatcher.Tests DxbcIsotropicSpecularAAPatcherTests.cpp)
 
 target_link_libraries(Core.DxbcIsotropicSpecularAAPatcher.Tests PRIVATE NaNBuster.Core)

@@ -1,4 +1,5 @@
 #include "Core/AEShaderVariantIdentities.h"
+#include "Core/ComputeDirectLightShaderIdentity.h"
 #include "Core/IsotropicSpecularShaderIdentity.h"
 #include "Core/LambertShaderIdentities.h"
 #include "Infrastructure/EmbeddedShaderPatchRegistry.h"
@@ -55,6 +56,12 @@ auto ExpectedBytes(std::size_t index, const std::filesystem::path &outputRoot) -
 		return NaNBuster::TestFixtures::LoadBinaryFile((std::filesystem::path(NANBUSTER_AE_SHADER_OUTPUT_ROOT) /
 													NaNBuster::AEIsotropicSpecularReferenceStem / "patched.dxbc")
 													   .string());
+	}
+	if (index == 71)
+	{
+		return NaNBuster::TestFixtures::LoadBinaryFile(
+			(std::filesystem::path(NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT) /
+				NaNBuster::ComputeDirectLightReferenceStem / "patched.dxbc").string());
 	}
 	if ((index >= 13 && index <= 16) || (index >= 48 && index <= 51))
 	{
@@ -119,7 +126,7 @@ auto main() -> int
 {
 	const NaNBuster::EmbeddedShaderPatchRegistry registry;
 	const auto entries = registry.Entries();
-	CHECK(entries.size() == 71);
+	CHECK(entries.size() == 72);
 
 	const std::filesystem::path outputRoot = NANBUSTER_LAMBERT_SHADER_OUTPUT_ROOT;
 	for (std::size_t i = 0; i < entries.size(); ++i)
@@ -221,10 +228,15 @@ auto main() -> int
 			CHECK(entry.Fix == NaNBuster::FixId::LambertDecodeGuard);
 			CHECK(entry.SourceIdentity == &NaNBuster::AELambertShaderIdentities[i - 58].Identity);
 		}
-		else
+		else if (i == 70)
 		{
 			CHECK(entry.Fix == NaNBuster::FixId::IsotropicSpecularAA);
 			CHECK(entry.SourceIdentity == &NaNBuster::AEIsotropicSpecularTargetIdentity);
+		}
+		else
+		{
+			CHECK(entry.Fix == NaNBuster::FixId::ReflectedLightLogClamp);
+			CHECK(entry.SourceIdentity == &NaNBuster::ComputeDirectLightTargetIdentity);
 		}
 	}
 
@@ -300,7 +312,7 @@ auto main() -> int
 		std::cerr << "Infrastructure.EmbeddedShaderPatchRegistry: " << g_failures << " check(s) failed.\n";
 		return EXIT_FAILURE;
 	}
-	std::cout << "Infrastructure.EmbeddedShaderPatchRegistry: all checks passed (71 immutable entries, stable views, "
+	std::cout << "Infrastructure.EmbeddedShaderPatchRegistry: all checks passed (72 immutable entries, stable views, "
 				 "policy tags).\n";
 	return EXIT_SUCCESS;
 }

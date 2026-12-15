@@ -1,6 +1,7 @@
 #include "Infrastructure/EmbeddedShaderPatchRegistry.h"
 
 #include "Core/AEShaderVariantIdentities.h"
+#include "Core/ComputeDirectLightShaderIdentity.h"
 #include "Core/IsotropicSpecularShaderIdentity.h"
 #include "Core/LambertShaderIdentities.h"
 
@@ -9,6 +10,7 @@
 #include <cstdint>
 #include <span>
 
+#include "ComputeDirectLight/cebde5e2-d5fea30b-434b973c-92e0a977/patched.inc"
 #include "262c37a4-f4966781-271cf8ba-64c06ec1/anisotropic-clamped.inc"
 #include "262c37a4-f4966781-271cf8ba-64c06ec1/combined.inc"
 #include "262c37a4-f4966781-271cf8ba-64c06ec1/direct-light-anisotropic.inc"
@@ -232,6 +234,8 @@ const std::array kEntries{
 					 AsByteView(Generated::AE_Lambert_be21279d)},
 	ShaderPatchEntry{FixId::IsotropicSpecularAA, &AEIsotropicSpecularTargetIdentity,
 					 AsByteView(Generated::AE_IsotropicSpecularAA_f4b2da50)},
+	ShaderPatchEntry{FixId::ReflectedLightLogClamp, &ComputeDirectLightTargetIdentity,
+					 AsByteView(Generated::ComputeDirectLight_cebde5e2)},
 };
 } // namespace
 

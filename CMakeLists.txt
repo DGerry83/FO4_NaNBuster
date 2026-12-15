@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 4.3.0)
 
 set(COMMONLIB_PLUGIN_NAME "NaNBuster")
 set(COMMONLIB_PLUGIN_AUTHOR "DGerry83")
-set(COMMONLIB_PLUGIN_VERSION "0.4.0.0")
+set(COMMONLIB_PLUGIN_VERSION "0.4.1.0")
 set(COMMONLIB_PLUGIN_LICENSE "MIT")
 set(COMMONLIB_PLUGIN_DESCRIPTION "Fallout 4 shader artifact fixes")
 
@@ -111,6 +111,7 @@ add_custom_command(
 add_library(NaNBuster.Core STATIC
 	src/Core/DxbcAnisotropicSpecularClampPatcher.cpp
 	src/Core/DxbcClampPatcher.cpp
+	src/Core/DxbcComputeDirectLightLogClampPatcher.cpp
 	src/Core/DxbcHashWriter.cpp
 	src/Core/DxbcInspector.cpp
 	src/Core/DxbcIsotropicSpecularAAPatcher.cpp
@@ -176,6 +177,10 @@ target_compile_features(NaNBuster.Hook PUBLIC cxx_std_23)
 add_executable(ShaderPatcher tools/ShaderPatcher/main.cpp)
 target_link_libraries(ShaderPatcher PRIVATE NaNBuster.Core)
 target_compile_features(ShaderPatcher PRIVATE cxx_std_23)
+
+add_executable(ComputeDirectLightShaderPatcher tools/ComputeDirectLightShaderPatcher/main.cpp)
+target_link_libraries(ComputeDirectLightShaderPatcher PRIVATE NaNBuster.Core)
+target_compile_features(ComputeDirectLightShaderPatcher PRIVATE cxx_std_23)
 
 add_executable(LambertShaderPatcher tools/LambertShaderPatcher/main.cpp)
 target_link_libraries(LambertShaderPatcher PRIVATE NaNBuster.Core)
@@ -468,6 +473,60 @@ endforeach()
 
 add_custom_target(NaNBuster.GeneratedLambertShaders ALL DEPENDS ${NANBUSTER_LAMBERT_GENERATED_OUTPUTS})
 add_dependencies(NaNBuster.GeneratedShader NaNBuster.GeneratedLambertShaders)
+
+set(NANBUSTER_COMPUTE_DIRECT_LIGHT_REFERENCE_ROOT "${CMAKE_SOURCE_DIR}/references/shaders/ComputeDirectLight")
+set(NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT "${CMAKE_SOURCE_DIR}/build/shaders/ComputeDirectLight")
+set(NANBUSTER_COMPUTE_DIRECT_LIGHT_STEM "cebde5e2-d5fea30b-434b973c-92e0a977")
+set(NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_DIR "${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT}/${NANBUSTER_COMPUTE_DIRECT_LIGHT_STEM}")
+set(NANBUSTER_COMPUTE_DIRECT_LIGHT_ORIGINAL_DXBC "${NANBUSTER_COMPUTE_DIRECT_LIGHT_REFERENCE_ROOT}/${NANBUSTER_COMPUTE_DIRECT_LIGHT_STEM}/original.dxbc")
+set(NANBUSTER_COMPUTE_DIRECT_LIGHT_DXBC "${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_DIR}/patched.dxbc")
+set(NANBUSTER_COMPUTE_DIRECT_LIGHT_INC "${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_DIR}/patched.inc")
+set(NANBUSTER_COMPUTE_DIRECT_LIGHT_ASM "${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_DIR}/patched.asm")
+set(NANBUSTER_COMPUTE_DIRECT_LIGHT_ORIGINAL_ASM "${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_DIR}/original-normalized.asm")
+
+add_custom_command(
+	OUTPUT "${NANBUSTER_COMPUTE_DIRECT_LIGHT_DXBC}"
+	COMMAND "${CMAKE_COMMAND}" -E make_directory "${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_DIR}"
+	COMMAND "$<TARGET_FILE:ComputeDirectLightShaderPatcher>" "${NANBUSTER_COMPUTE_DIRECT_LIGHT_ORIGINAL_DXBC}" "${NANBUSTER_COMPUTE_DIRECT_LIGHT_DXBC}"
+	DEPENDS ComputeDirectLightShaderPatcher "${NANBUSTER_COMPUTE_DIRECT_LIGHT_ORIGINAL_DXBC}"
+	COMMENT "NaNBuster: generating compute 6109 direct-light clamp"
+	VERBATIM
+)
+add_custom_command(
+	OUTPUT "${NANBUSTER_COMPUTE_DIRECT_LIGHT_INC}"
+	COMMAND "${CMAKE_COMMAND}"
+		"-DNANBUSTER_INPUT=${NANBUSTER_COMPUTE_DIRECT_LIGHT_DXBC}"
+		"-DNANBUSTER_OUTPUT=${NANBUSTER_COMPUTE_DIRECT_LIGHT_INC}"
+		"-DNANBUSTER_SYMBOL=ComputeDirectLight_cebde5e2"
+		-P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShader.cmake"
+	DEPENDS "${NANBUSTER_COMPUTE_DIRECT_LIGHT_DXBC}" "${CMAKE_CURRENT_SOURCE_DIR}/cmake/EmbedShader.cmake"
+	COMMENT "NaNBuster: embedding compute 6109 direct-light clamp"
+	VERBATIM
+)
+add_custom_command(
+	OUTPUT "${NANBUSTER_COMPUTE_DIRECT_LIGHT_ASM}"
+	COMMAND "${CMAKE_COMMAND}" -E make_directory "${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_DIR}"
+	COMMAND "${NANBUSTER_FXC_EXE}" /dumpbin "${NANBUSTER_COMPUTE_DIRECT_LIGHT_DXBC}" /Fx "${NANBUSTER_COMPUTE_DIRECT_LIGHT_ASM}"
+	DEPENDS "${NANBUSTER_COMPUTE_DIRECT_LIGHT_DXBC}"
+	COMMENT "NaNBuster: disassembling compute 6109 direct-light clamp"
+	VERBATIM
+)
+add_custom_command(
+	OUTPUT "${NANBUSTER_COMPUTE_DIRECT_LIGHT_ORIGINAL_ASM}"
+	COMMAND "${CMAKE_COMMAND}" -E make_directory "${NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_DIR}"
+	COMMAND "${NANBUSTER_FXC_EXE}" /dumpbin "${NANBUSTER_COMPUTE_DIRECT_LIGHT_ORIGINAL_DXBC}" /Fx "${NANBUSTER_COMPUTE_DIRECT_LIGHT_ORIGINAL_ASM}"
+	DEPENDS "${NANBUSTER_COMPUTE_DIRECT_LIGHT_ORIGINAL_DXBC}"
+	COMMENT "NaNBuster: normalizing original compute 6109 ASM"
+	VERBATIM
+)
+add_custom_target(NaNBuster.GeneratedComputeDirectLightShader ALL
+	DEPENDS
+		"${NANBUSTER_COMPUTE_DIRECT_LIGHT_DXBC}"
+		"${NANBUSTER_COMPUTE_DIRECT_LIGHT_INC}"
+		"${NANBUSTER_COMPUTE_DIRECT_LIGHT_ASM}"
+		"${NANBUSTER_COMPUTE_DIRECT_LIGHT_ORIGINAL_ASM}"
+)
+add_dependencies(NaNBuster.GeneratedShader NaNBuster.GeneratedComputeDirectLightShader)
 
 set(NANBUSTER_ISOTROPIC_SHADER_OUTPUT_DIR "${CMAKE_SOURCE_DIR}/build/shaders/IsotropicSpecularAA/f4b2da50-c279fcd9-bd60ba4f-6a804632")
 set(NANBUSTER_ISOTROPIC_ORIGINAL_DXBC "${CMAKE_SOURCE_DIR}/references/shaders/IsotropicSpecularAA/f4b2da50-c279fcd9-bd60ba4f-6a804632/original.dxbc")

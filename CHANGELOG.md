@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.1.0
+
+- Extended `ReflectedLightLogClamp` to exact original OG compute 6109 (`cebde5e2-d5fea30b-434b973c-92e0a977`, 7288 bytes), clamping its first direct-light scalar triplet before exponent 2.2. One offline 7372-byte payload brings the development registry to 72 entries without a new INI key or hook.
+- Verified exact DXBC/ASM structure, deterministic generation, D3D11 compute creation, all four OG/dual builds with 32/32 tests each, and frame 68873 replacement replay with 13/13 checks: red becomes zero, actual green/blue and other output channels remain exact, four comparisons are byte-identical, and downstream targets are finite.
+- Original-archive matching proves the involved shader is vanilla rather than a Community Shaders replacement. OG runtime acceptance passed with the current Community Shaders configuration: disabling reflected-light correction restores the bug and re-enabling removes it, with restored defaults and clean NaNBuster logs. No AE 6109 identity or coverage is claimed. The prior wrong-green replay gate remains recorded as FAIL/KILL and is superseded only by the corrected successor evidence.
+
 ## 0.4.0.0
 
 - Added independent default-on `ReflectedLightLogClamp` coverage for exact OG/AE 5641, clamping the second reflected-light dot-product triplet before exponent 2.2 with canonical `max r0.yzw,r0.yyzw,l(0,0,0,0)`.

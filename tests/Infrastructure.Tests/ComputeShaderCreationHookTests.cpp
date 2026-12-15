@@ -1,3 +1,4 @@
+#include "Core/ComputeDirectLightShaderIdentity.h"
 #include "Infrastructure/ComputeShaderCreationHook.h"
 #include "Infrastructure/EmbeddedShaderPatchRegistry.h"
 #include "TestShaderFixtures.h"
@@ -157,10 +158,47 @@ auto main() -> int
 	CHECK(g_substitutions.empty());
 	CHECK(EventsEqual({ NaNBuster::HookOutcome::CorrectedCreationFailedOriginal }));
 
+	const auto directOriginal = NaNBuster::TestFixtures::LoadBinaryFile(
+		(std::filesystem::path(NANBUSTER_COMPUTE_DIRECT_LIGHT_REFERENCE_ROOT) /
+			NaNBuster::ComputeDirectLightReferenceStem / "original.dxbc").string());
+	const auto directCorrected = NaNBuster::TestFixtures::LoadBinaryFile(
+		(std::filesystem::path(NANBUSTER_COMPUTE_DIRECT_LIGHT_OUTPUT_ROOT) /
+			NaNBuster::ComputeDirectLightReferenceStem / "patched.dxbc").string());
+	const auto directOriginalView = NaNBuster::TestFixtures::AsByteView(directOriginal);
+	const auto directCorrectedView = NaNBuster::TestFixtures::AsByteView(directCorrected);
+	CHECK(directOriginalView.size() == 7288);
+	CHECK(directCorrectedView.size() == 7372);
+	context.engine.originalSize = 7288;
+	creator = ScriptedCreator{};
+	creator.scripted[0] = NaNBuster::EngineCreationOutcome{ 0, &wrapperStorage };
+	creator.scriptedCount = 1;
+	g_substitutions.clear();
+	g_eventCount = 0;
+	const auto directPatched = hook.Dispatch(directOriginalView, context);
+	CHECK(creator.callCount == 1);
+	CHECK(creator.calls[0].size == directCorrectedView.size());
+	CHECK(std::equal(creator.calls[0].data, creator.calls[0].data + creator.calls[0].size, directCorrectedView.data()));
+	CHECK(directPatched.Succeeded());
+	CHECK(g_substitutions.size() == 1);
+	CHECK(g_substitutions[0] == "cebde5e2-d5fea30b-434b973c-92e0a977");
+	CHECK(g_eventCount == 0);
+
+	creator = ScriptedCreator{};
+	creator.scripted[0] = NaNBuster::EngineCreationOutcome{ 0, &wrapperStorage };
+	creator.scriptedCount = 1;
+	g_substitutions.clear();
+	const auto directNonmatch = hook.Dispatch(directCorrectedView, context);
+	CHECK(creator.callCount == 1);
+	CHECK(creator.calls[0].data == directCorrectedView.data());
+	CHECK(creator.calls[0].size == directCorrectedView.size());
+	CHECK(directNonmatch.Succeeded());
+	CHECK(g_substitutions.empty());
+	CHECK(g_eventCount == 0);
+
 	if (g_failures != 0) {
 		std::cerr << "Infrastructure.ComputeShaderCreationHook: " << g_failures << " check(s) failed.\n";
 		return EXIT_FAILURE;
 	}
-	std::cout << "Infrastructure.ComputeShaderCreationHook: all checks passed (nonmatch, corrected, retry, identity log).\n";
+	std::cout << "Infrastructure.ComputeShaderCreationHook: all checks passed (6404/6109 nonmatch, corrected, retry, identity log).\n";
 	return EXIT_SUCCESS;
 }
