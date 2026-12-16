@@ -2,19 +2,19 @@
 
 NaNBuster is a standalone Fallout 4 F4SE plugin that prevents three independent sources of NaN pixels, an anisotropic-specular range failure that can produce white-square bloom artifacts, and valid-normal isotropic specular aliasing that can produce needle-like glossy-edge highlights. It substitutes corrected shader bytecode only for exact original size/hash matches and leaves all other shaders unchanged.
 
-**Current prerelease:** [v0.4.1](https://github.com/DGerry83/FO4_NaNBuster/releases/tag/v0.4.1), supporting Fallout 4 OG 1.10.163 and AE 1.11.240. All five scoped fixes have independent, default-on INI toggles.
+**Current prerelease:** [v0.4.2](https://github.com/DGerry83/FO4_NaNBuster/releases/tag/v0.4.2), supporting Fallout 4 OG 1.10.163 and AE 1.11.240. All five scoped fixes have independent, default-on INI toggles.
 
 **New in 0.4.0:** `ReflectedLightLogClamp` covers exact OG/AE 5641, 5764, and 5836. Both 5641 power sequences and the 5764/5836 direct-light sequences pass deterministic generation, D3D11 creation, all four OG/dual build configurations with 30/30 tests each, and exact capture replay with valid-channel preservation and finite downstream output. The registry has 71 entries covering all Lambert/anisotropic/reflected combinations. OG and Nvidia AE runtime checks confirm expected substitution and toggle behavior, ordinary rendering, and save/load; the user reports the investigated fog NaN artifacts are gone. Earlier failed candidates remain excluded. AMD AE user confirmation remains pending.
 
 **New in 0.4.1:** exact OG compute 6109 receives three direct-light clamps under `ReflectedLightLogClamp`. The payload passes deterministic generation, D3D11 compute creation, all four build configurations with 32/32 tests each, and frame-68873 replay with 13/13 checks. OG runtime acceptance passed with the current Community Shaders configuration, including controlled off/on artifact reproduction and removal; no AE 6109 variant is registered or claimed.
 
-**New in the 0.4.2 release candidate:** exact OG/AE 5836 now receives clamps on both direct-light exponent-2.2 triplets under `ReflectedLightLogClamp`. The registry remains at 72 entries with the same five INI keys and payload precedence. All four build configurations pass 32/32 tests each, and the new capture replay passes 16/16 checks with positive-channel and valid-fragment preservation. OG controlled off/on acceptance passed with preserved logs; Nvidia AE behavior and toggle-off log evidence are accepted by user report, with no retained remote logs. The published 0.4.1 ZIP is unchanged until the 0.4.2 release is published.
+**New in 0.4.2:** exact OG/AE 5836 now receives clamps on both direct-light exponent-2.2 triplets under `ReflectedLightLogClamp`. The registry remains at 72 entries with the same five INI keys and payload precedence. All four build configurations pass 32/32 tests each, and the new capture replay passes 16/16 checks with positive-channel and valid-fragment preservation. OG controlled off/on acceptance passed with preserved logs; Nvidia AE behavior and toggle-off log evidence are accepted by user report, with no retained remote logs. The accepted 0.4.2 ZIP is published as a GitHub prerelease.
 
 **Verification:** AE loading, both hooks, all 13 shader substitutions, independent toggles, ordinary rendering, and save/load are verified on Nvidia. AMD AE user confirmation remains pending, so this dual release remains prerelease until that evidence exists and removal of prerelease status is explicitly approved.
 
 ## Requirements
 
-- Windows x64 and Steam Fallout 4 **OG 1.10.163** or **AE 1.11.240**, supported by the v0.4.1 dual prerelease.
+- Windows x64 and Steam Fallout 4 **OG 1.10.163** or **AE 1.11.240**, supported by the v0.4.2 dual prerelease.
 - [Fallout 4 Script Extender (F4SE)](https://f4se.silverlock.org/) matching the game.
 - [Address Library for F4SE Plugins](https://www.nexusmods.com/fallout4/mods/47327), installed separately. NaNBuster does not package its bin files.
 
