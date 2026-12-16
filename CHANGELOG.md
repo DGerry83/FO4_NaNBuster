@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.2.0
+
+- Extended `ReflectedLightLogClamp` to the second direct-light exponent-2.2 sequence in exact OG/AE 5836. Three scalar MAX instructions now guard `r9.w`, `r11.x`, and `r10.x` before its LOG triplet, alongside the existing first-sequence clamps. The registry remains at 72 entries with the same five INI keys, hooks, public interfaces, and payload precedence.
+- Regenerated all eight OG/AE direct-light payload combinations. Exact DXBC/ASM structure, deterministic generation, D3D11 creation, all four OG/dual build configurations with 32/32 tests each, and required exports pass. The prior 183-file baseline has exactly 16 approved DXBC/include changes and 167 unchanged entries.
+- New-capture replay at EID 17742 passes 16/16 checks: negative second-sequence red becomes zero, positive green/blue and the existing first triplet remain exact, `o0` and other output channels are preserved, four valid comparisons are byte-identical, and downstream RT 107 is finite. OG controlled off/on acceptance passed with preserved logs and restored defaults. Nvidia AE behavior and toggle-off log evidence are accepted by explicit user report; no remote logs were retained and no AE failure reproduction is claimed. AMD AE confirmation remains pending, so the dual release remains a prerelease.
+
 ## 0.4.1.0
 
 - Extended `ReflectedLightLogClamp` to exact original OG compute 6109 (`cebde5e2-d5fea30b-434b973c-92e0a977`, 7288 bytes), clamping its first direct-light scalar triplet before exponent 2.2. One offline 7372-byte payload brings the development registry to 72 entries without a new INI key or hook.

@@ -122,34 +122,51 @@ namespace
 	{
 		const auto base = ReadLines(basePath);
 		const auto corrected = ReadLines(correctedPath);
-		CHECK(corrected.size() == base.size() + 3);
-		if (corrected.size() != base.size() + 3) {
+		CHECK(corrected.size() == base.size() + 6);
+		if (corrected.size() != base.size() + 6) {
 			return;
 		}
 
-		std::size_t anchor = base.size();
-		for (std::size_t i = 0; i + 8 < base.size(); ++i) {
+		std::size_t firstAnchor = base.size();
+		std::size_t secondAnchor = base.size();
+		for (std::size_t i = 0; i + 9 < base.size(); ++i) {
 			if (base[i].starts_with("dp4 ") && base[i + 1].starts_with("dp4 ") && base[i + 2].starts_with("dp4 ") &&
 				base[i + 3].starts_with("log ") && base[i + 4].starts_with("log ") && base[i + 5].starts_with("log ") &&
-				base[i + 6].starts_with("mul ") && base[i + 7].starts_with("exp ") && base[i + 8].starts_with("dp3 ")) {
-				CHECK(anchor == base.size());
-				anchor = i + 3;
+				base[i + 6].starts_with("mul ") && base[i + 7].starts_with("exp ")) {
+				if (base[i + 8].starts_with("dp3 ")) {
+					CHECK(firstAnchor == base.size());
+					firstAnchor = i + 3;
+				}
+				else if (base[i + 8].starts_with("mul ") && base[i + 9].starts_with("mul ")) {
+					CHECK(secondAnchor == base.size());
+					secondAnchor = i + 3;
+				}
 			}
 		}
-		CHECK(anchor != base.size());
-		if (anchor == base.size()) {
+		CHECK(firstAnchor != base.size());
+		CHECK(secondAnchor != base.size());
+		if (firstAnchor == base.size() || secondAnchor == base.size()) {
 			return;
 		}
-		CHECK(corrected[anchor] == "max r0.z, r0.z, l(0.000000)");
-		CHECK(corrected[anchor + 1] == "max r0.w, r0.w, l(0.000000)");
-		CHECK(corrected[anchor + 2] == "max r5.w, r5.w, l(0.000000)");
-		for (std::size_t i = 0; i < corrected.size(); ++i) {
-			if (i >= anchor && i < anchor + 3) {
-				continue;
+
+		std::size_t correctedIndex = 0;
+		for (std::size_t baseIndex = 0; baseIndex < base.size(); ++baseIndex) {
+			if (baseIndex == firstAnchor) {
+				CHECK(corrected[correctedIndex] == "max r0.z, r0.z, l(0.000000)");
+				CHECK(corrected[correctedIndex + 1] == "max r0.w, r0.w, l(0.000000)");
+				CHECK(corrected[correctedIndex + 2] == "max r5.w, r5.w, l(0.000000)");
+				correctedIndex += 3;
 			}
-			const std::size_t expected = i < anchor ? i : i - 3;
-			CHECK(corrected[i] == base[expected]);
+			if (baseIndex == secondAnchor) {
+				CHECK(corrected[correctedIndex] == "max r9.w, r9.w, l(0.000000)");
+				CHECK(corrected[correctedIndex + 1] == "max r11.x, r11.x, l(0.000000)");
+				CHECK(corrected[correctedIndex + 2] == "max r10.x, r10.x, l(0.000000)");
+				correctedIndex += 3;
+			}
+			CHECK(corrected[correctedIndex] == base[baseIndex]);
+			++correctedIndex;
 		}
+		CHECK(correctedIndex == corrected.size());
 	}
 
 	auto TempCount(const NaNBuster::DxbcContainerView& container) -> std::uint32_t
@@ -202,8 +219,8 @@ auto main() -> int
 		"combined",
 	};
 	constexpr std::array<std::array<std::size_t, 4>, 2> expectedSizes{
-		std::array<std::size_t, 4>{ 26388, 26556, 26416, 26584 },
-		std::array<std::size_t, 4>{ 26376, 26544, 26404, 26572 },
+		std::array<std::size_t, 4>{ 26472, 26640, 26500, 26668 },
+		std::array<std::size_t, 4>{ 26460, 26628, 26488, 26656 },
 	};
 	const NaNBuster::DxbcInspector inspector;
 	const NaNBuster::DxbcDirectLightLogClampPatcher patcher;
@@ -234,8 +251,8 @@ auto main() -> int
 			const auto baseContainer = inspector.Inspect(NaNBuster::TestFixtures::AsByteView(base));
 			CHECK(baseContainer.has_value());
 			if (correctedContainer && baseContainer) {
-				CHECK(correctedContainer->Instructions().size() == baseContainer->Instructions().size() + 3);
-				CHECK(correctedContainer->ShaderTokenCount() == baseContainer->ShaderTokenCount() + 21);
+				CHECK(correctedContainer->Instructions().size() == baseContainer->Instructions().size() + 6);
+				CHECK(correctedContainer->ShaderTokenCount() == baseContainer->ShaderTokenCount() + 42);
 				CHECK(TempCount(*correctedContainer) == TempCount(*baseContainer));
 			}
 
@@ -290,7 +307,7 @@ auto main() -> int
 		std::cerr << "Infrastructure.DirectLightLogClampValidation: " << g_failures << " check(s) failed.\n";
 		return EXIT_FAILURE;
 	}
-	std::cout << "Infrastructure.DirectLightLogClampValidation: all checks passed (eight payloads, ASM, "
+	std::cout << "Infrastructure.DirectLightLogClampValidation: all checks passed (eight payloads, dual ASM groups, "
 				 "determinism, embedded bytes, D3D11 creation).\n";
 	return EXIT_SUCCESS;
 }

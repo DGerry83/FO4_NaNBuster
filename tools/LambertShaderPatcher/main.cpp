@@ -318,7 +318,7 @@ auto main(int argc, char *argv[]) -> int
 							"direct-light clamp patch failed: " + std::string(ErrorName(patched.error().Code)) +
 								" at offset " + std::to_string(patched.error().Offset));
 			}
-			insertedBytes = lambert && anisotropic ? 280 : lambert ? 252 : anisotropic ? 112 : 84;
+			insertedBytes = lambert && anisotropic ? 364 : lambert ? 336 : anisotropic ? 196 : 168;
 			corrected = std::move(patched->Bytes);
 		}
 

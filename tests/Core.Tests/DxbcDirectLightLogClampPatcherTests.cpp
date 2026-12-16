@@ -28,11 +28,15 @@ namespace
 	using NaNBuster::DxbcErrorCode;
 	using NaNBuster::LambertShaderIdentity;
 
-	constexpr std::size_t kInsertedBytes = 21 * sizeof(std::uint32_t);
-	constexpr std::array<std::uint32_t, 21> kExpectedClamp{
+	constexpr std::array<std::uint32_t, 21> kExpectedFirstClamp{
 		0x07000034u, 0x00100042u, 0, 0x0010002Au, 0, 0x00004001u, 0,
 		0x07000034u, 0x00100082u, 0, 0x0010003Au, 0, 0x00004001u, 0,
 		0x07000034u, 0x00100082u, 5, 0x0010003Au, 5, 0x00004001u, 0,
+	};
+	constexpr std::array<std::uint32_t, 21> kExpectedSecondClamp{
+		0x07000034u, 0x00100082u, 9, 0x0010003Au, 9, 0x00004001u, 0,
+		0x07000034u, 0x00100012u, 11, 0x0010000Au, 11, 0x00004001u, 0,
+		0x07000034u, 0x00100012u, 10, 0x0010000Au, 10, 0x00004001u, 0,
 	};
 	int g_failures = 0;
 
@@ -100,19 +104,34 @@ namespace
 		return instructions.size();
 	}
 
-	bool HasClamp(const DxbcContainerView& container)
+	auto FindSecondAnchor(const DxbcContainerView& container) -> std::size_t
+	{
+		const auto instructions = container.Instructions();
+		for (std::size_t i = 0; i + 9 < instructions.size(); ++i) {
+			if (instructions[i].Opcode == 17 && instructions[i + 1].Opcode == 17 && instructions[i + 2].Opcode == 17 &&
+				instructions[i + 3].Opcode == 47 && instructions[i + 4].Opcode == 47 && instructions[i + 5].Opcode == 47 &&
+				instructions[i + 6].Opcode == 56 && instructions[i + 7].Opcode == 25 &&
+				instructions[i + 8].Opcode == 56 && instructions[i + 9].Opcode == 56) {
+				return i;
+			}
+		}
+		return instructions.size();
+	}
+
+	template <std::size_t N>
+	bool HasClamp(const DxbcContainerView& container, const std::array<std::uint32_t, N>& expected)
 	{
 		const auto instructions = container.Instructions();
 		const auto& stream = container.ShaderStream();
 		for (std::size_t i = 0; i + 2 < instructions.size(); ++i) {
 			bool matches = true;
-			for (std::size_t token = 0; token < kExpectedClamp.size(); ++token) {
+			for (std::size_t token = 0; token < expected.size(); ++token) {
 				const std::size_t offset = (instructions[i].TokenOffset + token) * 4;
 				const auto actual = static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(stream[offset])) |
 					(static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(stream[offset + 1])) << 8) |
 					(static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(stream[offset + 2])) << 16) |
 					(static_cast<std::uint32_t>(std::to_integer<std::uint32_t>(stream[offset + 3])) << 24);
-				matches = matches && actual == kExpectedClamp[token];
+				matches = matches && actual == expected[token];
 			}
 			if (matches) {
 				return true;
@@ -154,34 +173,32 @@ namespace
 		}
 	}
 
+	template <std::size_t N>
+	auto RawBytes(const std::array<std::uint32_t, N>& tokens) -> Bytes
+	{
+		Bytes bytes;
+		bytes.reserve(N * sizeof(std::uint32_t));
+		for (const auto token : tokens) {
+			for (unsigned i = 0; i < 4; ++i) {
+				bytes.push_back(static_cast<std::byte>((token >> (8 * i)) & 0xFFu));
+			}
+		}
+		return bytes;
+	}
+
 	void CheckRemainder(
 		const Bytes& base,
 		const Bytes& corrected,
 		const DxbcContainerView& baseContainer,
-		std::size_t insertionFile)
+		std::size_t firstInsertionToken,
+		std::size_t secondInsertionToken)
 	{
-		const auto& shader = ShaderChunk(baseContainer);
-		auto allowed = [&](std::size_t offset) {
-			if ((offset >= 24 && offset < 28) || (offset >= shader.Offset + 4 && offset < shader.Offset + 16)) {
-				return true;
-			}
-			for (std::size_t i = 0; i < baseContainer.Chunks().size(); ++i) {
-				if (baseContainer.Chunks()[i].Offset > shader.Offset && offset >= 32 + i * 4 && offset < 36 + i * 4) {
-					return true;
-				}
-			}
-			return false;
-		};
-		for (std::size_t i = 0; i < insertionFile; ++i) {
-			if (!allowed(i)) {
-				CHECK(corrected[i] == base[i]);
-			}
-		}
-		for (std::size_t i = insertionFile; i < base.size(); ++i) {
-			if (!allowed(i)) {
-				CHECK(corrected[i + kInsertedBytes] == base[i]);
-			}
-		}
+		const auto withSecond = InsertRawTokens(base, secondInsertionToken, RawBytes(kExpectedSecondClamp));
+		CHECK(!withSecond.empty());
+		const auto expected = InsertRawTokens(withSecond, firstInsertionToken, RawBytes(kExpectedFirstClamp));
+		CHECK(!expected.empty());
+		CHECK(corrected == expected);
+		CHECK(baseContainer.Instructions().size() + 6 == Inspect(corrected)->Instructions().size());
 	}
 
 	void RealTargetTests()
@@ -216,11 +233,11 @@ namespace
 							  << " offset=" << result.error().Offset << '\n';
 					continue;
 				}
-				const std::size_t delta = lambert && anisotropic ? 280 : lambert ? 252 : anisotropic ? 112 : 84;
+				const std::size_t delta = lambert && anisotropic ? 364 : lambert ? 336 : anisotropic ? 196 : 168;
 				CHECK(result->Bytes.size() == original.size() + delta);
 				const std::size_t expected = runtime == 0 ?
-					(lambert && anisotropic ? 26584 : lambert ? 26556 : anisotropic ? 26416 : 26388) :
-					(lambert && anisotropic ? 26572 : lambert ? 26544 : anisotropic ? 26404 : 26376);
+					(lambert && anisotropic ? 26668 : lambert ? 26640 : anisotropic ? 26500 : 26472) :
+					(lambert && anisotropic ? 26656 : lambert ? 26628 : anisotropic ? 26488 : 26460);
 				CHECK(result->Bytes.size() == expected);
 				CHECK(result->InsertedTokenCount == delta / 4);
 				CHECK(result->OriginalTempCount == TempCount(*originalContainer));
@@ -251,16 +268,29 @@ namespace
 				if (!baseContainer || !correctedContainer) {
 					continue;
 				}
-				CHECK(correctedContainer->Instructions().size() == baseContainer->Instructions().size() + 3);
-				CHECK(correctedContainer->ShaderTokenCount() == baseContainer->ShaderTokenCount() + 21);
+				CHECK(correctedContainer->Instructions().size() == baseContainer->Instructions().size() + 6);
+				CHECK(correctedContainer->ShaderTokenCount() == baseContainer->ShaderTokenCount() + 42);
 				CHECK(TempCount(*correctedContainer) == TempCount(*baseContainer));
 				CHECK(TempCount(*correctedContainer) == TempCount(*originalContainer) + (lambert ? 2u : 0u));
-				CHECK(HasClamp(*correctedContainer));
-				CHECK(result->InsertionTokenOffset == baseContainer->Instructions()[FindAnchor(*baseContainer) + 3].TokenOffset);
-				for (std::size_t token = 0; token < kExpectedClamp.size(); ++token) {
-					CHECK(GetU32(result->Bytes, result->InsertionFileOffset + token * 4) == kExpectedClamp[token]);
+				CHECK(HasClamp(*correctedContainer, kExpectedFirstClamp));
+				CHECK(HasClamp(*correctedContainer, kExpectedSecondClamp));
+				const auto firstAnchor = FindAnchor(*baseContainer);
+				const auto secondAnchor = FindSecondAnchor(*baseContainer);
+				CHECK(firstAnchor != baseContainer->Instructions().size());
+				CHECK(secondAnchor != baseContainer->Instructions().size());
+				CHECK(result->InsertionTokenOffset == baseContainer->Instructions()[firstAnchor + 3].TokenOffset);
+				const auto secondInsertionFile = baseContainer->ShaderStreamFileOffset() +
+					baseContainer->Instructions()[secondAnchor + 3].TokenOffset * 4 + kExpectedFirstClamp.size() * 4;
+				for (std::size_t token = 0; token < kExpectedFirstClamp.size(); ++token) {
+					CHECK(GetU32(result->Bytes, result->InsertionFileOffset + token * 4) == kExpectedFirstClamp[token]);
+					CHECK(GetU32(result->Bytes, secondInsertionFile + token * 4) == kExpectedSecondClamp[token]);
 				}
-				CheckRemainder(base, result->Bytes, *baseContainer, result->InsertionFileOffset);
+				CheckRemainder(
+					base,
+					result->Bytes,
+					*baseContainer,
+					baseContainer->Instructions()[firstAnchor + 3].TokenOffset,
+					baseContainer->Instructions()[secondAnchor + 3].TokenOffset);
 
 				auto repeat = patcher.Patch(*originalContainer, identity, lambert, anisotropic);
 				CHECK(repeat.has_value() && repeat->Bytes == result->Bytes);
@@ -317,10 +347,28 @@ namespace
 		}
 
 		const std::size_t anchor = FindAnchor(*container);
-		if (anchor == container->Instructions().size()) {
+		const std::size_t secondAnchor = FindSecondAnchor(*container);
+		if (anchor == container->Instructions().size() || secondAnchor == container->Instructions().size()) {
 			CHECK(anchor != container->Instructions().size());
+			CHECK(secondAnchor != container->Instructions().size());
 			return;
 		}
+		const auto firstOnly = InsertRawTokens(
+			original, container->Instructions()[anchor + 3].TokenOffset, RawBytes(kExpectedFirstClamp));
+		auto firstOnlyContainer = Inspect(firstOnly);
+		auto firstOnlyIdentity = identity;
+		MatchIdentityToBytes(firstOnlyIdentity, firstOnly);
+		auto alreadyFirst = patcher.Patch(*firstOnlyContainer, firstOnlyIdentity);
+		CHECK(!alreadyFirst && alreadyFirst.error().Code == DxbcErrorCode::AlreadyPatched);
+
+		const auto secondOnly = InsertRawTokens(
+			original, container->Instructions()[secondAnchor + 3].TokenOffset, RawBytes(kExpectedSecondClamp));
+		auto secondOnlyContainer = Inspect(secondOnly);
+		auto secondOnlyIdentity = identity;
+		MatchIdentityToBytes(secondOnlyIdentity, secondOnly);
+		auto alreadySecond = patcher.Patch(*secondOnlyContainer, secondOnlyIdentity);
+		CHECK(!alreadySecond && alreadySecond.error().Code == DxbcErrorCode::AlreadyPatched);
+
 		Bytes malformed = original;
 		const auto destinationOffset = container->ShaderStreamFileOffset() +
 			(container->Instructions()[anchor].TokenOffset + 1) * 4;
@@ -330,6 +378,16 @@ namespace
 		MatchIdentityToBytes(malformedIdentity, malformed);
 		auto missing = patcher.Patch(*malformedContainer, malformedIdentity);
 		CHECK(!missing && missing.error().Code == DxbcErrorCode::TargetRegionMissing);
+
+		Bytes malformedSecond = original;
+		const auto secondDestinationOffset = container->ShaderStreamFileOffset() +
+			(container->Instructions()[secondAnchor].TokenOffset + 1) * 4;
+		SetU32(malformedSecond, secondDestinationOffset, 0x00100012u);
+		auto malformedSecondContainer = Inspect(malformedSecond);
+		auto malformedSecondIdentity = identity;
+		MatchIdentityToBytes(malformedSecondIdentity, malformedSecond);
+		auto missingSecond = patcher.Patch(*malformedSecondContainer, malformedSecondIdentity);
+		CHECK(!missingSecond && missingSecond.error().Code == DxbcErrorCode::TargetRegionMissing);
 
 		Bytes sequence;
 		const auto& stream = container->ShaderStream();
@@ -348,6 +406,24 @@ namespace
 		MatchIdentityToBytes(ambiguousIdentity, ambiguous);
 		auto duplicate = patcher.Patch(*ambiguousContainer, ambiguousIdentity);
 		CHECK(!duplicate && duplicate.error().Code == DxbcErrorCode::TargetRegionMissing);
+
+		Bytes secondSequence;
+		for (std::size_t i = secondAnchor; i < secondAnchor + 10; ++i) {
+			const auto& instruction = container->Instructions()[i];
+			for (std::size_t token = 0; token < instruction.TokenLength; ++token) {
+				const std::size_t offset = (instruction.TokenOffset + token) * 4;
+				for (std::size_t byte = 0; byte < 4; ++byte) {
+					secondSequence.push_back(stream[offset + byte]);
+				}
+			}
+		}
+		auto ambiguousSecond = InsertRawTokens(
+			original, container->Instructions()[secondAnchor + 10].TokenOffset, secondSequence);
+		auto ambiguousSecondContainer = Inspect(ambiguousSecond);
+		auto ambiguousSecondIdentity = identity;
+		MatchIdentityToBytes(ambiguousSecondIdentity, ambiguousSecond);
+		auto duplicateSecond = patcher.Patch(*ambiguousSecondContainer, ambiguousSecondIdentity);
+		CHECK(!duplicateSecond && duplicateSecond.error().Code == DxbcErrorCode::TargetRegionMissing);
 	}
 }
 
@@ -359,7 +435,7 @@ auto main() -> int
 		std::cerr << "Core.DxbcDirectLightLogClampPatcher: " << g_failures << " check(s) failed.\n";
 		return EXIT_FAILURE;
 	}
-	std::cout << "Core.DxbcDirectLightLogClampPatcher: all checks passed (OG/AE, four modes, tokens, remainder, "
+	std::cout << "Core.DxbcDirectLightLogClampPatcher: all checks passed (OG/AE, four modes, dual anchors, remainder, "
 				 "rejection, determinism).\n";
 	return EXIT_SUCCESS;
 }

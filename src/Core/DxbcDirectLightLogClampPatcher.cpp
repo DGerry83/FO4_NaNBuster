@@ -5,6 +5,7 @@
 #include "Core/DxbcLambertGuardPatcher.h"
 #include "Core/ShaderIdentityMatcher.h"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -37,15 +38,28 @@ namespace NaNBuster
 		constexpr std::uint32_t kFloatTwoPointTwo = 0x400CCCCDu;
 		constexpr std::uint32_t kImmediate32ScalarOperand = 0x00004001u;
 		constexpr std::uint32_t kMaxScalarInstructionToken = 0x07000034u;
+		constexpr std::uint32_t kR0XDestination = 0x00100012u;
+		constexpr std::uint32_t kR0YDestination = 0x00100022u;
 		constexpr std::uint32_t kR0ZDestination = 0x00100042u;
 		constexpr std::uint32_t kR0WDestination = 0x00100082u;
 		constexpr std::uint32_t kR0XyzDestination = 0x00100072u;
+		constexpr std::uint32_t kR0XSource = 0x0010000Au;
 		constexpr std::uint32_t kR0ZSource = 0x0010002Au;
 		constexpr std::uint32_t kR0WSource = 0x0010003Au;
 		constexpr std::uint32_t kR3XyzwSource = 0x00100E46u;
 
 		constexpr std::size_t kDirectInsertedTokenCount = 21;
 		constexpr std::size_t kDirectInsertedByteCount = kDirectInsertedTokenCount * sizeof(std::uint32_t);
+		constexpr std::array<std::uint32_t, kDirectInsertedTokenCount> kFirstClampTokens{
+			kMaxScalarInstructionToken, kR0ZDestination, 0, kR0ZSource, 0, kImmediate32ScalarOperand, kFloatZero,
+			kMaxScalarInstructionToken, kR0WDestination, 0, kR0WSource, 0, kImmediate32ScalarOperand, kFloatZero,
+			kMaxScalarInstructionToken, kR0WDestination, 5, kR0WSource, 5, kImmediate32ScalarOperand, kFloatZero,
+		};
+		constexpr std::array<std::uint32_t, kDirectInsertedTokenCount> kSecondClampTokens{
+			kMaxScalarInstructionToken, kR0WDestination, 9, kR0WSource, 9, kImmediate32ScalarOperand, kFloatZero,
+			kMaxScalarInstructionToken, kR0XDestination, 11, kR0XSource, 11, kImmediate32ScalarOperand, kFloatZero,
+			kMaxScalarInstructionToken, kR0XDestination, 10, kR0XSource, 10, kImmediate32ScalarOperand, kFloatZero,
+		};
 
 		auto ReadU32(const std::byte* p) noexcept -> std::uint32_t
 		{
@@ -119,9 +133,16 @@ namespace NaNBuster
 				TokenAt(stream, instruction.TokenOffset + 4) == sourceRegister;
 		}
 
+		enum class DirectClampSequence
+		{
+			First,
+			Second,
+		};
+
 		struct DirectClampAnchor
 		{
 			std::size_t InsertionTokenOffset;
+			DirectClampSequence Sequence;
 		};
 
 		auto FindDirectClampAnchor(const DxbcContainerView& container) -> std::optional<DirectClampAnchor>
@@ -148,7 +169,40 @@ namespace NaNBuster
 				if (result) {
 					return std::nullopt;
 				}
-				result = DirectClampAnchor{ instructions[i + 3].TokenOffset };
+				result = DirectClampAnchor{ instructions[i + 3].TokenOffset, DirectClampSequence::First };
+			}
+			return result;
+		}
+
+		auto FindSecondDirectClampAnchor(const DxbcContainerView& container) -> std::optional<DirectClampAnchor>
+		{
+			const auto instructions = container.Instructions();
+			const ByteView stream = container.ShaderStream();
+			std::optional<DirectClampAnchor> result;
+			for (std::size_t i = 0; i + 9 < instructions.size(); ++i) {
+				if (!IsDp4(stream, instructions[i], kR0WDestination, 9, 6, 10) ||
+					!IsDp4(stream, instructions[i + 1], kR0XDestination, 11, 7, 10) ||
+					!IsDp4(stream, instructions[i + 2], kR0XDestination, 10, 8, 10) ||
+					!IsLog(stream, instructions[i + 3], kR0XDestination, 12, kR0WSource, 9) ||
+					!IsLog(stream, instructions[i + 4], kR0YDestination, 12, kR0XSource, 11) ||
+					!IsLog(stream, instructions[i + 5], kR0ZDestination, 12, kR0XSource, 10) ||
+					instructions[i + 6].Opcode != kOpcodeMul || instructions[i + 7].Opcode != kOpcodeExp ||
+					instructions[i + 8].Opcode != kOpcodeMul || instructions[i + 9].Opcode != kOpcodeMul ||
+					TokenAt(stream, instructions[i + 6].TokenOffset + 1) != kR0XyzDestination ||
+					TokenAt(stream, instructions[i + 6].TokenOffset + 2) != 10 ||
+					!ContainsToken(stream, instructions[i + 6], kFloatTwoPointTwo) ||
+					TokenAt(stream, instructions[i + 7].TokenOffset + 1) != kR0XyzDestination ||
+					TokenAt(stream, instructions[i + 7].TokenOffset + 2) != 10 ||
+					TokenAt(stream, instructions[i + 8].TokenOffset + 1) != kR0XyzDestination ||
+					TokenAt(stream, instructions[i + 8].TokenOffset + 2) != 10 ||
+					TokenAt(stream, instructions[i + 9].TokenOffset + 1) != kR0XyzDestination ||
+					TokenAt(stream, instructions[i + 9].TokenOffset + 2) != 9) {
+					continue;
+				}
+				if (result) {
+					return std::nullopt;
+				}
+				result = DirectClampAnchor{ instructions[i + 3].TokenOffset, DirectClampSequence::Second };
 			}
 			return result;
 		}
@@ -179,6 +233,20 @@ namespace NaNBuster
 				if (IsDirectMax(stream, instructions[i], kR0ZDestination, 0, kR0ZSource, 0) &&
 					IsDirectMax(stream, instructions[i + 1], kR0WDestination, 0, kR0WSource, 0) &&
 					IsDirectMax(stream, instructions[i + 2], kR0WDestination, 5, kR0WSource, 5)) {
+					return true;
+				}
+			}
+			return false;
+		}
+
+		bool HasSecondDirectClamp(const DxbcContainerView& container) noexcept
+		{
+			const auto instructions = container.Instructions();
+			const ByteView stream = container.ShaderStream();
+			for (std::size_t i = 0; i + 2 < instructions.size(); ++i) {
+				if (IsDirectMax(stream, instructions[i], kR0WDestination, 9, kR0WSource, 9) &&
+					IsDirectMax(stream, instructions[i + 1], kR0XDestination, 11, kR0XSource, 11) &&
+					IsDirectMax(stream, instructions[i + 2], kR0XDestination, 10, kR0XSource, 10)) {
 					return true;
 				}
 			}
@@ -222,11 +290,7 @@ namespace NaNBuster
 			const std::size_t newTotal = original.size() + kDirectInsertedByteCount;
 			const std::size_t insertionFileOffset =
 				container.ShaderStreamFileOffset() + anchor.InsertionTokenOffset * sizeof(std::uint32_t);
-			const std::vector<std::uint32_t> tokens{
-				kMaxScalarInstructionToken, kR0ZDestination, 0, kR0ZSource, 0, kImmediate32ScalarOperand, kFloatZero,
-				kMaxScalarInstructionToken, kR0WDestination, 0, kR0WSource, 0, kImmediate32ScalarOperand, kFloatZero,
-				kMaxScalarInstructionToken, kR0WDestination, 5, kR0WSource, 5, kImmediate32ScalarOperand, kFloatZero,
-			};
+			const auto& tokens = anchor.Sequence == DirectClampSequence::First ? kFirstClampTokens : kSecondClampTokens;
 
 			std::vector<std::byte> corrected;
 			corrected.reserve(newTotal);
@@ -282,12 +346,13 @@ namespace NaNBuster
 			ReadU32(original.data() + shaderChunk->Offset + kChunkHeaderSize) != kPixelShader50) {
 			return std::unexpected(DxbcError{ DxbcErrorCode::TargetRegionMissing, shaderChunk->Offset });
 		}
-		if (HasDirectClamp(container)) {
+		if (HasDirectClamp(container) || HasSecondDirectClamp(container)) {
 			return std::unexpected(DxbcError{ DxbcErrorCode::AlreadyPatched, 0 });
 		}
 		const auto originalTemps = FindTemps(container);
-		const auto originalAnchor = FindDirectClampAnchor(container);
-		if (!originalTemps || !originalAnchor) {
+		const auto originalFirstAnchor = FindDirectClampAnchor(container);
+		const auto originalSecondAnchor = FindSecondDirectClampAnchor(container);
+		if (!originalTemps || !originalFirstAnchor || !originalSecondAnchor) {
 			return std::unexpected(DxbcError{ DxbcErrorCode::TargetRegionMissing, 0 });
 		}
 
@@ -319,15 +384,28 @@ namespace NaNBuster
 			baseContainer = &*composedContainerStorage;
 		}
 
-		const auto anchor = FindDirectClampAnchor(*baseContainer);
+		const auto firstAnchor = FindDirectClampAnchor(*baseContainer);
+		const auto secondAnchor = FindSecondDirectClampAnchor(*baseContainer);
 		const auto baseTemps = FindTemps(*baseContainer);
-		if (!anchor || !baseTemps ||
+		if (!firstAnchor || !secondAnchor || !baseTemps ||
 			baseTemps->Count != originalTemps->Count + (includeLambertGuard ? 2u : 0u) ||
 			baseContainer->Instructions().size() != container.Instructions().size() +
 				(includeLambertGuard ? 6u : 0u) + (includeAnisotropicClamp ? 1u : 0u)) {
 			return std::unexpected(DxbcError{ DxbcErrorCode::InternalError, 0 });
 		}
-		auto corrected = InsertDirectClamp(*baseContainer, *anchor);
+		auto withFirstClamp = InsertDirectClamp(*baseContainer, *firstAnchor);
+		if (!withFirstClamp) {
+			return std::unexpected(withFirstClamp.error());
+		}
+		auto intermediate = DxbcInspector{}.Inspect(ByteView{ withFirstClamp->data(), withFirstClamp->size() });
+		if (!intermediate) {
+			return std::unexpected(intermediate.error());
+		}
+		const auto intermediateSecondAnchor = FindSecondDirectClampAnchor(*intermediate);
+		if (!intermediateSecondAnchor) {
+			return std::unexpected(DxbcError{ DxbcErrorCode::InternalError, secondAnchor->InsertionTokenOffset });
+		}
+		auto corrected = InsertDirectClamp(*intermediate, *intermediateSecondAnchor);
 		if (!corrected) {
 			return std::unexpected(corrected.error());
 		}
@@ -337,18 +415,19 @@ namespace NaNBuster
 			return std::unexpected(recheck.error());
 		}
 		const auto newTemps = FindTemps(*recheck);
-		const std::size_t insertedTokenCount = kDirectInsertedTokenCount + (includeLambertGuard ? 42u : 0u) +
+		const std::size_t insertedTokenCount = 2 * kDirectInsertedTokenCount + (includeLambertGuard ? 42u : 0u) +
 			(includeAnisotropicClamp ? 7u : 0u);
-		if (recheck->Instructions().size() != baseContainer->Instructions().size() + 3 ||
-			recheck->ShaderTokenCount() != baseContainer->ShaderTokenCount() + kDirectInsertedTokenCount ||
-			!newTemps || newTemps->Count != baseTemps->Count || !HasDirectClamp(*recheck)) {
-			return std::unexpected(DxbcError{ DxbcErrorCode::InternalError, anchor->InsertionTokenOffset });
+		if (recheck->Instructions().size() != baseContainer->Instructions().size() + 6 ||
+			recheck->ShaderTokenCount() != baseContainer->ShaderTokenCount() + 2 * kDirectInsertedTokenCount ||
+			!newTemps || newTemps->Count != baseTemps->Count ||
+			!HasDirectClamp(*recheck) || !HasSecondDirectClamp(*recheck)) {
+			return std::unexpected(DxbcError{ DxbcErrorCode::InternalError, firstAnchor->InsertionTokenOffset });
 		}
 
 		return DxbcDirectLightLogClampPatchResult{
 			.Bytes = std::move(*corrected),
-			.InsertionTokenOffset = anchor->InsertionTokenOffset,
-			.InsertionFileOffset = baseContainer->ShaderStreamFileOffset() + anchor->InsertionTokenOffset * sizeof(std::uint32_t),
+			.InsertionTokenOffset = firstAnchor->InsertionTokenOffset,
+			.InsertionFileOffset = baseContainer->ShaderStreamFileOffset() + firstAnchor->InsertionTokenOffset * sizeof(std::uint32_t),
 			.InsertedTokenCount = insertedTokenCount,
 			.OriginalTempCount = originalTemps->Count,
 			.IncludesLambertGuard = includeLambertGuard,
